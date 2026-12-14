@@ -30,11 +30,9 @@
       render(view, html`
         <div class="cartao boas-vindas">
           <h1>${Fmt.saudacao()}, ${Fmt.primeiroNome(u.nome)}!</h1>
-          <p>${Fmt.extenso(Fmt.hoje())}</p>
+          <p>${Fmt.extenso(Fmt.hoje())} · O que você quer ver?</p>
         </div>
-        <div id="ini-resumo">${App.esqueleto(2)}</div>
-        <div class="secao"><h2>Módulos</h2></div>
-        <div class="tiles">
+        <div class="tiles" style="margin-top:16px">
           ${tiles.map(t => html`<button class="tile" data-acao="app.ir" data-id="${t.id}">
             <span class="ic" style="background:${t.cor}"><i class="fa-solid ${t.icone}"></i></span>
             <span><b>${t.nome}</b><small>${t.desc}</small></span></button>`)}
@@ -42,6 +40,7 @@
             <span class="ic" style="background:#B9AC95"><i class="fa-solid ${t.icone}"></i></span>
             <span><b>${t.nome}</b><small>Em breve</small></span></div>`)}
         </div>
+        <div id="ini-resumo"></div>
         <div class="rodape-app">${App.config.nome} · desenvolvido por ${App.E.autor}</div>`);
       try {
         const r = await api('inicio.resumo');
@@ -61,21 +60,14 @@
     }
     if (r.aniversariantes) {
       const a = r.aniversariantes;
-      partes.push(html`<div class="secao"><h2><i class="fa-solid fa-cake-candles" style="color:var(--ouro)"></i> Aniversariantes de hoje</h2>
-        <button class="link" data-acao="app.ir" data-id="aniversariantes">Ver</button></div>
+      partes.push(html`<div class="secao"><h2><i class="fa-solid fa-cake-candles" style="color:var(--ouro)"></i> Aniversariantes de hoje</h2></div>
         <button class="item" data-acao="app.ir" data-id="aniversariantes">
           ${a.total ? html`<div class="avatares">${a.pessoas.slice(0, 4).map(p => html`<div class="avatar">${url(p.mini) ? html`<img src="${url(p.mini)}" alt="">` : Fmt.iniciais(p.nome)}</div>`)}</div>
             <div class="corpo"><b>${a.total === 1 ? a.pessoas[0].nome : a.total + ' dizimistas'}</b><span>${a.total === 1 ? 'faz aniversário hoje' : 'fazem aniversário hoje'}</span></div>`
           : html`<div class="avatar"><i class="fa-solid fa-cake-candles"></i></div><div class="corpo"><b>Nenhum aniversariante hoje</b><span>Veja os do mês</span></div>`}
           <i class="fa-solid fa-chevron-right seta"></i></button>`);
     }
-    if (r.proximos) {
-      App.Agenda.registrar(r.proximos);
-      partes.push(html`<div class="secao"><h2><i class="fa-solid fa-calendar-days" style="color:var(--ouro)"></i> Próximos na agenda</h2>
-        <button class="link" data-acao="app.ir" data-id="agenda">Ver tudo</button></div>
-        ${r.proximos.length ? html`<div class="lista">${r.proximos.map(ev => App.Agenda.cartaoEvento(ev, ev.data, true))}</div>`
-          : html`<div class="cartao pad mudo pequeno">Nenhum evento futuro cadastrado.</div>`}`);
-    }
+    if (r.proximos) App.Agenda.registrar(r.proximos);
     render($('#ini-resumo'), html`${partes}`);
   }
 
