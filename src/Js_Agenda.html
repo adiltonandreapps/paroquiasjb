@@ -284,10 +284,13 @@
     const cats = L.categorias.length ? L.categorias : [{ nome: 'Evento', modelo: 'EVENTO' }];
     const catAtual = ev ? ev.categoria : cats[0].nome;
     const modelo = ev ? ev.modelo : (cats.find(c => c.nome === catAtual) || cats[0]).modelo;
-    const localNaLista = ev && L.locais.some(l => l.nome === ev.local);
-    const respNaLista = ev && L.celebrantes.some(c => c.nome === ev.responsavel);
-    const v = ev || { data: S.modo === 'mes' && S.mes !== Fmt.hoje().slice(0, 7) ? S.mes + '-01' : Fmt.hoje(), status: 'CONFIRMADO' };
-    const opt = (lista, atual, rotOutro) => html`<option value="">Selecione...</option>
+    // "A definir" volta a ser campo vazio no formulário
+    const limpo = x => (x === 'A definir' ? '' : x);
+    const ed = ev ? Object.assign({}, ev, { titulo: limpo(ev.titulo), local: limpo(ev.local), responsavel: limpo(ev.responsavel) }) : null;
+    const localNaLista = ed && L.locais.some(l => l.nome === ed.local);
+    const respNaLista = ed && L.celebrantes.some(c => c.nome === ed.responsavel);
+    const v = ed || { data: S.modo === 'mes' && S.mes !== Fmt.hoje().slice(0, 7) ? S.mes + '-01' : Fmt.hoje(), status: 'CONFIRMADO' };
+    const opt = (lista, atual, rotOutro) => html`<option value="">A definir</option>
       ${lista.map(x => html`<option value="${x.nome}" ${x.nome === atual ? 'selected' : ''}>${x.nome}</option>`)}
       <option value="__outro" ${atual && !lista.some(x => x.nome === atual) ? 'selected' : ''}>✏️ ${rotOutro}</option>`;
 
@@ -300,7 +303,7 @@
             ${cats.map(c => html`<option value="${c.nome}" data-modelo="${c.modelo}" ${c.nome === catAtual ? 'selected' : ''}>${c.nome}</option>`)}
           </select></div>
         <div class="campo" data-modelos="CELEBRACAO EVENTO"><label for="ag-tit" id="ag-tit-rot">Título</label>
-          <input class="entrada" id="ag-tit" name="titulo" maxlength="120" value="${v.titulo || ''}" list="ag-sug" autocomplete="off">
+          <input class="entrada" id="ag-tit" name="titulo" maxlength="120" value="${v.titulo || ''}" list="ag-sug" autocomplete="off" placeholder="Em branco = A definir">
           <datalist id="ag-sug">${SUGESTOES.map(s => html`<option value="${s}"></option>`)}</datalist></div>
         <div class="linha2">
           <div class="campo"><label for="ag-data" id="ag-data-rot">Data</label><input class="entrada" type="date" id="ag-data" name="data" required value="${v.data || ''}"></div>
@@ -349,7 +352,7 @@
       $$('input,select,textarea', el).forEach(i => { i.disabled = !ok; });
     });
     const t = $('#ag-tit-rot', raiz); if (t) t.textContent = info.titulo;
-    $('#ag-resp-rot', raiz).textContent = info.resp + (modelo === 'EVENTO' ? ' (opcional)' : '');
+    $('#ag-resp-rot', raiz).textContent = info.resp;
     $('#ag-desc-rot', raiz).textContent = info.desc;
     $('#ag-data-rot', raiz).textContent = modelo === 'FERIAS' ? 'Início das férias' : (modelo === 'EVENTO' ? 'Começa em' : 'Data');
     raiz.dataset.modelo = modelo;
@@ -374,9 +377,7 @@
       const local = d.localSel === '__outro' ? (d.localOutro || '').trim() : d.localSel;
       const resp = d.respSel === '__outro' ? (d.respOutro || '').trim() : d.respSel;
       if (!d.data) throw new Error('Informe a data.');
-      if (modelo !== 'FERIAS' && !(d.titulo || '').trim()) throw new Error('Informe o ' + MODELO_INFO[modelo].titulo.toLowerCase() + '.');
-      if (modelo !== 'FERIAS' && !local) throw new Error('Informe o local.');
-      if (modelo !== 'EVENTO' && !resp) throw new Error('Informe o ' + MODELO_INFO[modelo].resp.toLowerCase() + '.');
+      if (modelo === 'FERIAS' && !resp) throw new Error('Informe quem estará de férias.');
       if (modelo === 'FERIAS' && !d.dataFimFerias) throw new Error('Informe a data de volta das férias.');
       if (d.repetir && !d.repetirAte) throw new Error('Informe até quando repetir.');
       const payload = {

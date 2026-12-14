@@ -6,6 +6,8 @@
 
 const Agenda = {
   MODELOS: ['CELEBRACAO', 'EVENTO', 'FERIAS'],
+  /** Texto usado quando título, local ou celebrante ficam em branco. */
+  A_DEFINIR: 'A definir',
 
   dto_(r) {
     return {
@@ -77,14 +79,16 @@ const Agenda = {
       HORA_INICIO: modelo === 'FERIAS' ? '' : V.hora(d.hora, 'Horário'),
       DATA_FIM: V.data(d.dataFim, 'Data final'),
       HORA_FIM: modelo === 'EVENTO' ? V.hora(d.horaFim, 'Horário final') : '',
-      LOCAL: modelo === 'FERIAS' ? '' : V.texto(d.local, 'Local', { obrig: true, max: 100 }),
-      RESPONSAVEL: V.texto(d.responsavel, modelo === 'FERIAS' ? 'Religioso' : 'Celebrante', { obrig: modelo !== 'EVENTO', max: 100 }),
+      LOCAL: modelo === 'FERIAS' ? '' : (V.texto(d.local, 'Local', { max: 100 }) || this.A_DEFINIR),
+      RESPONSAVEL: modelo === 'FERIAS'
+        ? V.texto(d.responsavel, 'Religioso', { obrig: true, max: 100 })
+        : (V.texto(d.responsavel, 'Celebrante', { max: 100 }) || this.A_DEFINIR),
       PALESTRANTE: modelo === 'EVENTO' ? V.texto(d.palestrante, 'Palestrante', { max: 100 }) : '',
       BANNER_URL: modelo === 'EVENTO' ? V.url(d.banner, 'Banner') : '',
       DESCRICAO: V.texto(d.descricao, 'Informações', { max: 2000, multilinha: true }),
       STATUS: V.opcao(d.status, 'Situação', ['CONFIRMADO', 'A_CONFIRMAR', 'CANCELADO'], 'CONFIRMADO')
     };
-    e.TITULO = modelo === 'FERIAS' ? 'Férias' : V.texto(d.titulo, modelo === 'CELEBRACAO' ? 'Tipo de celebração' : 'Título', { obrig: true, max: 120 });
+    e.TITULO = modelo === 'FERIAS' ? 'Férias' : (V.texto(d.titulo, 'Título', { max: 120 }) || this.A_DEFINIR);
     if (modelo === 'FERIAS' && !e.DATA_FIM) throw new AppErro('Informe a data final das férias.');
     if (modelo === 'CELEBRACAO') e.DATA_FIM = '';
     if (e.DATA_FIM && e.DATA_FIM < e.DATA_INICIO) throw new AppErro('A data final não pode ser antes da data inicial.');
@@ -100,8 +104,8 @@ const Agenda = {
     const quem = ctx.usuario.nome;
 
     // Acrescenta à lista de locais/celebrantes quando o usuário pedir
-    if (d.salvarLocal && e.LOCAL) this.garantirItem_('LOCAIS', e.LOCAL);
-    if (d.salvarResponsavel && e.RESPONSAVEL) this.garantirItem_('CELEBRANTES', e.RESPONSAVEL);
+    if (d.salvarLocal && e.LOCAL && e.LOCAL !== this.A_DEFINIR) this.garantirItem_('LOCAIS', e.LOCAL);
+    if (d.salvarResponsavel && e.RESPONSAVEL && e.RESPONSAVEL !== this.A_DEFINIR) this.garantirItem_('CELEBRANTES', e.RESPONSAVEL);
 
     if (d.id) {
       const id = V.id(d.id);
