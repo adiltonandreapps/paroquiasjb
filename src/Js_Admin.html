@@ -1,0 +1,378 @@
+<script>
+/* ==========================================================================
+   ADMINISTRAÇÃO — usuários, perfis, configurações, cadastros, integrações, log
+   ========================================================================== */
+(() => {
+  const { html, raw, render, Fmt, api, toast, erro, url, $, $$, pode } = App;
+  const STATUS_U = { ATIVO: ['Ativo', 'b-ok'], PENDENTE: ['Pendente', 'b-alerta'], BLOQUEADO: ['Bloqueado', 'b-erro'] };
+  const U = { lista: [], perfis: [], filtro: '', busca: '' };
+
+  const sw = (nome, marcado) => html`<label class="sw"><input type="checkbox" name="${nome}" ${marcado ? 'checked' : ''}><span></span></label>`;
+
+  function mostrarSenha(titulo, senha, email) {
+    return App.dialogo({
+      titulo, icone: 'fa-key', tipo: 'ok', ok: 'Entendi', cancelar: false,
+      corpo: html`<p class="pequeno mudo" style="margin:4px 0 10px">Passe esta senha para ${email || 'o usuário'}. Ela só aparece agora e deverá ser trocada no primeiro acesso.</p>
+        <div class="senha-mostrar">${senha}</div>`
+    });
+  }
+
+  // ================================================================ USUÁRIOS
+  App.modulo({
+    id: 'usuarios', titulo: 'Usuários', pai: 'mais', perm: 'usuarios.gerenciar',
+    async render(view) {
+      render(view, html`<div class="cab-pagina"><div><h1>Usuários</h1><p>Quem pode acessar o app</p></div></div>
+        <div class="busca"><i class="fa-solid fa-magnifying-glass"></i><input class="entrada" type="search" placeholder="Buscar nome ou e-mail" data-muda="usu.busca" data-atraso="150" value="${U.busca}"></div>
+        <div class="chips" id="usu-chips"></div><div id="usu-lista">${App.esqueleto(4)}</div>
+        <button class="fab" data-acao="usu.novo" aria-label="Novo usuário"><i class="fa-solid fa-user-plus"></i></button>`);
+      await carregarUsuarios();
+    }
+  });
+
+  async function carregarUsuarios() {
+    const [lista, p] = await Promise.all([api('usuarios.listar'), api('perfis.listar')]);
+    U.lista = lista; U.perfis = p.perfis;
+    App.Inicio.setPendentes(lista.filter(u => u.status === 'PENDENTE').length);
+    desenharUsuarios();
+  }
+
+  function desenharUsuarios() {
+    if (!$('#usu-lista')) return;
+    const cont = s => U.lista.filter(u => !s || u.status === s).length;
+    render($('#usu-chips'), html`${[['', 'Todos'], ['PENDENTE', 'Pendentes'], ['ATIVO', 'Ativos'], ['BLOQUEADO', 'Bloqueados']].map(f =>
+      html`<button class="chip ${U.filtro === f[0] ? 'ativo' : ''}" data-acao="usu.filtro" data-f="${f[0]}">${f[1]} (${cont(f[0])})</button>`)}`);
+    const t = U.busca.toLowerCase();
+    const l = U.lista.filter(u => (!U.filtro || u.status === U.filtro) && (!t || (u.nome + ' ' + u.email).toLowerCase().indexOf(t) !== -1));
+    render($('#usu-lista'), l.length ? html`<div class="lista">${l.map(u => {
+      const st = STATUS_U[u.status] || [u.status, 'b-neutro'];
+      return html`<button class="item" data-acao="usu.editar" data-id="${u.id}"><div class="avatar">${Fmt.iniciais(u.nome)}</div>
+        <div class="corpo"><b>${u.nome}</b><span>${u.email}</span><span>${u.perfil}${u.ultimoAcesso ? ' · último acesso ' + Fmt.dataHora(u.ultimoAcesso) : ''}</span></div>
+        <span class="badge ${st[1]}">${st[0]}</span></button>`;
+    })}</div>` : App.vazio('fa-users', 'Nenhum usuário', ''));
+  }
+
+  function formUsuario(u) {
+    const v = u || { status: 'ATIVO', perfil: 'CONSULTA' };
+    App.sheet({
+      titulo: u ? 'Editar usuário' : 'Novo usuário', classe: 'cheio',
+      corpo: html`<form id="form-usu" data-form="usu.salvar" novalidate><input type="hidden" name="id" value="${u ? u.id : ''}">
+        ${u && u.status === 'PENDENTE' ? html`<div class="aviso alerta"><i class="fa-solid fa-user-clock"></i><div>Pedido de acesso. Escolha o perfil, mude a situação para <b>Ativo</b> e salve para aprovar.</div></div>` : ''}
+        <div class="campo"><label for="u-nome">Nome</label><input class="entrada" id="u-nome" name="nome" required maxlength="80" value="${v.nome || ''}"></div>
+        <div class="campo"><label for="u-email">E-mail (login)</label><input class="entrada" id="u-email" name="email" type="email" required value="${v.email || ''}"></div>
+        <div class="linha2">
+          <div class="campo"><label for="u-perfil">Perfil</label><select class="entrada" id="u-perfil" name="perfil">
+            ${U.perfis.map(p => html`<option value="${p.perfil}" ${v.perfil === p.perfil ? 'selected' : ''}>${p.perfil}</option>`)}</select></div>
+          <div class="campo"><label for="u-st">Situação</label><select class="entrada" id="u-st" name="status">
+            ${Object.keys(STATUS_U).map(s => html`<option value="${s}" ${v.status === s ? 'selected' : ''}>${STATUS_U[s][0]}</option>`)}</select></div>
+        </div>
+        <div class="campo"><label for="u-senha">${u ? 'Definir nova senha (opcional)' : 'Senha inicial (opcional)'}</label>
+          <div class="senha-wrap"><input class="entrada" id="u-senha" name="novaSenha" type="password" autocomplete="new-password" minlength="8">
+          <button type="button" class="ver" data-acao="senha.ver" aria-label="Mostrar senha"><i class="fa-regular fa-eye"></i></button></div>
+          <div class="ajuda">${u ? 'Deixe em branco para manter.' : 'Deixe em branco para o sistema gerar uma senha temporária.'} O usuário trocará a senha no primeiro acesso.</div></div>
+        ${u ? html`<div class="grupo-btn" style="margin-top:8px">
+          <button type="button" class="btn btn-claro btn-p" data-acao="usu.reset" data-id="${u.id}"><i class="fa-solid fa-key"></i> Gerar senha temporária</button>
+          ${u.id !== App.usuario.id ? html`<button type="button" class="btn btn-perigo btn-p" data-acao="usu.excluir" data-id="${u.id}"><i class="fa-solid fa-trash"></i> Excluir</button>` : ''}
+        </div><p class="pequeno mudo">Criado em ${Fmt.dataHora(u.criadoEm) || '—'}</p>` : ''}
+      </form>`,
+      rodape: html`<button class="btn btn-claro" data-fechar type="button">Cancelar</button><button class="btn btn-primario" type="submit" form="form-usu"><i class="fa-solid fa-check"></i> Salvar</button>`
+    });
+  }
+
+  App.mudancas({ 'usu.busca': v => { U.busca = v; desenharUsuarios(); } });
+  App.acoes({
+    'usu.filtro': d => { U.filtro = d.f; desenharUsuarios(); },
+    'usu.novo': () => formUsuario(null),
+    'usu.editar': d => formUsuario(U.lista.find(u => u.id === d.id)),
+    'usu.reset': async (d, el) => {
+      if (!await App.confirmar('Gerar senha temporária?', 'A senha atual deixa de funcionar e a pessoa será desconectada.', 'Gerar')) return;
+      const u = U.lista.find(x => x.id === d.id);
+      const r = await App.ocupado(el, () => api('usuarios.resetarSenha', { id: d.id }));
+      App.fecharModais();
+      mostrarSenha('Senha temporária', r.senhaTemporaria, u && u.email);
+    },
+    'usu.excluir': async d => {
+      const u = U.lista.find(x => x.id === d.id);
+      if (!await App.confirmar('Excluir usuário?', u ? u.nome + ' perderá o acesso definitivamente.' : '', 'Excluir', true)) return;
+      const r = await api('usuarios.excluir', { id: d.id });
+      App.fecharModais(); toast(r.mensagem); carregarUsuarios();
+    }
+  });
+  App.forms({
+    'usu.salvar': async d => {
+      if (d.novaSenha && (d.novaSenha.length < 8 || !/\d/.test(d.novaSenha) || !/[a-z]/i.test(d.novaSenha))) throw new Error('A senha deve ter 8+ caracteres com letras e números.');
+      const r = await api('usuarios.salvar', d);
+      App.fecharModais(); toast(r.mensagem);
+      if (r.senhaTemporaria) mostrarSenha('Usuário criado', r.senhaTemporaria, d.email);
+      carregarUsuarios();
+    }
+  });
+
+  // ================================================================ PERFIS
+  const P = { perfis: [], catalogo: [] };
+  App.modulo({
+    id: 'perfis', titulo: 'Perfis e permissões', pai: 'mais', perm: 'usuarios.gerenciar',
+    async render(view) {
+      render(view, html`<div class="cab-pagina"><div><h1>Perfis</h1><p>O que cada tipo de usuário pode fazer</p></div></div>
+        <div id="pf-lista">${App.esqueleto(4)}</div>
+        <button class="fab" data-acao="pf.novo" aria-label="Novo perfil"><i class="fa-solid fa-plus"></i></button>`);
+      Object.assign(P, await api('perfis.listar'));
+      desenharPerfis();
+    }
+  });
+
+  function desenharPerfis() {
+    render($('#pf-lista'), html`<div class="lista">${P.perfis.map(p => html`<button class="item" data-acao="pf.editar" data-p="${p.perfil}">
+      <div class="avatar" style="background:var(--marrom);color:var(--ouro)"><i class="fa-solid fa-user-shield"></i></div>
+      <div class="corpo"><b>${p.perfil}</b><span>${p.descricao || ''}</span>
+        <span>${p.permissoes.indexOf('*') !== -1 ? 'Acesso total' : p.permissoes.length + ' permissão(ões)'} · ${p.usuarios} usuário(s)</span></div>
+      <i class="fa-solid fa-chevron-right seta"></i></button>`)}</div>`);
+  }
+
+  function formPerfil(p) {
+    const tem = k => p && (p.permissoes.indexOf('*') !== -1 || p.permissoes.indexOf(k) !== -1 || p.permissoes.indexOf(k.split('.')[0] + '.*') !== -1);
+    const grupos = {};
+    P.catalogo.forEach(c => { (grupos[c.modulo] = grupos[c.modulo] || []).push(c); });
+    const admin = p && p.perfil === 'ADMINISTRADOR';
+    App.sheet({
+      titulo: p ? 'Perfil ' + p.perfil : 'Novo perfil', classe: 'cheio',
+      corpo: html`<form id="form-pf" data-form="pf.salvar"><input type="hidden" name="editando" value="${p ? '1' : ''}">
+        <div class="campo"><label for="pf-nome">Nome do perfil</label><input class="entrada" id="pf-nome" name="perfil" required maxlength="30" value="${p ? p.perfil : ''}" ${p ? raw('readonly') : ''} placeholder="EX.: CATEQUESE"></div>
+        <div class="campo"><label for="pf-desc">Descrição</label><input class="entrada" id="pf-desc" name="descricao" maxlength="120" value="${p ? p.descricao : ''}"></div>
+        ${admin ? html`<div class="aviso info"><i class="fa-solid fa-crown"></i><div>O perfil ADMINISTRADOR sempre tem acesso total.</div></div>` :
+          Object.keys(grupos).map(g => html`<div class="perm-grupo"><h3>${g}</h3>${grupos[g].map(c => html`<label class="check">
+            <input type="checkbox" name="perm:${c.chave}" ${tem(c.chave) ? 'checked' : ''}><div><b>${c.nome}</b><small>${c.chave}</small></div></label>`)}</div>`)}
+        ${p && !admin && p.usuarios === 0 ? html`<button type="button" class="btn btn-perigo btn-p" data-acao="pf.excluir" data-p="${p.perfil}"><i class="fa-solid fa-trash"></i> Excluir perfil</button>` : ''}
+      </form>`,
+      rodape: html`<button class="btn btn-claro" data-fechar type="button">Cancelar</button><button class="btn btn-primario" type="submit" form="form-pf"><i class="fa-solid fa-check"></i> Salvar</button>`
+    });
+  }
+
+  App.acoes({
+    'pf.novo': () => formPerfil(null),
+    'pf.editar': d => formPerfil(P.perfis.find(p => p.perfil === d.p)),
+    'pf.excluir': async d => {
+      if (!await App.confirmar('Excluir perfil ' + d.p + '?', '', 'Excluir', true)) return;
+      Object.assign(P, await api('perfis.excluir', { perfil: d.p }));
+      App.fecharModais(); desenharPerfis(); toast('Perfil excluído.');
+    }
+  });
+  App.forms({
+    'pf.salvar': async d => {
+      const permissoes = Object.keys(d).filter(k => k.indexOf('perm:') === 0 && d[k]).map(k => k.slice(5));
+      Object.assign(P, await api('perfis.salvar', { perfil: d.perfil, descricao: d.descricao, permissoes, editando: !!d.editando }));
+      App.fecharModais(); desenharPerfis(); toast('Perfil salvo! Vale no próximo clique dos usuários.');
+    }
+  });
+
+  // ================================================================ CONFIGURAÇÕES
+  App.modulo({
+    id: 'configuracoes', titulo: 'Dados da paróquia', pai: 'mais', perm: 'config.gerenciar',
+    render(view) {
+      const c = App.config;
+      const campo = (n, rot, val, extra) => html`<div class="campo"><label for="cf-${n}">${rot}</label><input class="entrada" id="cf-${n}" name="${n}" value="${val || ''}" ${raw(extra || '')}></div>`;
+      render(view, html`<div class="cab-pagina"><div><h1>Dados da paróquia</h1><p>Aparecem no app, nos cartões e nos relatórios</p></div></div>
+        <form class="cartao pad" data-form="cfg.salvar">
+          ${campo('NOME_PAROQUIA', 'Nome da paróquia', c.nome, 'required maxlength="80"')}
+          ${campo('CIDADE_UF', 'Cidade / UF', c.cidade, 'maxlength="60"')}
+          <div class="linha2">${campo('TELEFONE', 'Telefone', c.telefone, 'type="tel" maxlength="30"')}${campo('EMAIL', 'E-mail', c.email, 'type="email"')}</div>
+          ${campo('PAROCO', 'Pároco (assina os relatórios)', c.paroco, 'maxlength="80"')}
+          ${campo('INSTAGRAM', '@ do Instagram', c.instagram, 'maxlength="40" placeholder="@paroquia"')}
+          ${campo('LOGO_URL', 'Link da logo (https)', c.logo, 'inputmode="url"')}
+          <div class="interruptor"><div><b>Permitir pedidos de acesso</b><small>Mostra "Solicitar cadastro" na tela de login</small></div>${sw('PERMITIR_SOLICITACAO', c.permitirSolicitacao)}</div>
+          <button class="btn btn-primario btn-bloco" type="submit" style="margin-top:12px"><i class="fa-solid fa-check"></i> Salvar</button>
+        </form>
+        ${pode('agenda.cadastros') ? html`<div class="menu-grupo" style="margin-top:16px"><button class="menu-item" data-acao="app.ir" data-id="cadastros">
+          <span class="ic"><i class="fa-solid fa-list"></i></span><b>Locais, celebrantes e categorias da agenda</b><i class="fa-solid fa-chevron-right seta mudo"></i></button></div>` : ''}`);
+    }
+  });
+  App.forms({
+    'cfg.salvar': async d => {
+      const r = await api('config.salvar', { valores: d });
+      App.E.config = r;
+      $('#topo-sub').textContent = r.cidade || '';
+      toast('Dados salvos!');
+    }
+  });
+
+  // ================================================================ CADASTROS DA AGENDA
+  const TIPOS = {
+    local: { rot: 'Locais e comunidades', chave: 'locais', icone: 'fa-location-dot' },
+    celebrante: { rot: 'Celebrantes e religiosos', chave: 'celebrantes', icone: 'fa-user-tie' },
+    categoria: { rot: 'Categorias', chave: 'categorias', icone: 'fa-tags' }
+  };
+  const MODELOS = { CELEBRACAO: 'Celebração (missa, batizado...)', EVENTO: 'Evento (pode ter vários dias)', FERIAS: 'Férias do clero' };
+  let L = null;
+
+  App.modulo({
+    id: 'cadastros', titulo: 'Cadastros da agenda', pai: 'mais', perm: 'agenda.cadastros',
+    async render(view) {
+      render(view, html`<div class="cab-pagina"><div><h1>Cadastros</h1><p>Listas usadas na agenda e nos dizimistas</p></div></div><div id="cad-c">${App.esqueleto(3)}</div>`);
+      L = await App.Agenda.carregarListas(true);
+      desenharCadastros();
+    }
+  });
+
+  function desenharCadastros() {
+    render($('#cad-c'), html`${Object.keys(TIPOS).map(t => html`
+      <div class="secao"><h2><i class="fa-solid ${TIPOS[t].icone}" style="color:var(--ouro)"></i> ${TIPOS[t].rot}</h2>
+        <button class="link" data-acao="cad.novo" data-t="${t}"><i class="fa-solid fa-plus"></i> Adicionar</button></div>
+      <div class="menu-grupo">${L[TIPOS[t].chave].length ? L[TIPOS[t].chave].map(i => html`<button class="menu-item" data-acao="cad.editar" data-t="${t}" data-id="${i.id}">
+        ${t === 'local' && url(i.foto) ? html`<img src="${url(i.foto)}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover">` :
+          html`<span class="ic" ${t === 'categoria' ? raw(`style="background:${/^#[0-9a-f]{6}$/i.test(i.cor) ? i.cor : '#C4A45F'};color:#fff"`) : ''}><i class="fa-solid ${TIPOS[t].icone}"></i></span>`}
+        <b>${i.nome}${t === 'categoria' ? html`<small class="mudo" style="display:block;font-weight:400">${MODELOS[i.modelo] || ''}</small>` : ''}</b><i class="fa-solid fa-chevron-right seta mudo"></i></button>`)
+        : html`<div class="pad pequeno mudo" style="padding:14px">Nenhum item.</div>`}</div>`)}
+      <p class="pequeno mudo">Itens desativados ou excluídos não aparecem mais nos formulários, mas os eventos antigos continuam com o nome gravado.</p>`);
+  }
+
+  function formItem(t, item) {
+    const v = item || { ativo: true, cor: '#C4A45F', modelo: 'EVENTO' };
+    App.sheet({
+      titulo: (item ? 'Editar ' : 'Novo ') + t,
+      corpo: html`<form id="form-cad" data-form="cad.salvar"><input type="hidden" name="tipo" value="${t}"><input type="hidden" name="id" value="${item ? item.id : ''}">
+        <div class="campo"><label for="cd-nome">Nome</label><input class="entrada" id="cd-nome" name="nome" required maxlength="100" value="${v.nome || ''}"></div>
+        ${t === 'local' ? html`<div class="campo"><label for="cd-foto">Link da foto <span class="mudo">(opcional)</span></label><input class="entrada" id="cd-foto" name="foto" inputmode="url" value="${v.fotoOriginal || ''}" placeholder="https://drive.google.com/...">
+          <div class="ajuda">Link do Google Drive compartilhado com "qualquer pessoa com o link".</div></div>` : ''}
+        ${t === 'categoria' ? html`<div class="campo"><label for="cd-mod">Tipo de formulário</label><select class="entrada" id="cd-mod" name="modelo">
+          ${Object.keys(MODELOS).map(k => html`<option value="${k}" ${v.modelo === k ? 'selected' : ''}>${MODELOS[k]}</option>`)}</select></div>
+          <div class="campo"><label for="cd-cor">Cor</label><input class="entrada" id="cd-cor" type="color" name="cor" value="${/^#[0-9a-f]{6}$/i.test(v.cor) ? v.cor : '#C4A45F'}" style="padding:4px;height:48px"></div>` : ''}
+        <div class="campo"><label for="cd-ord">Ordem na lista <span class="mudo">(menor aparece primeiro)</span></label><input class="entrada" id="cd-ord" name="ordem" inputmode="numeric" value="${v.ordem || ''}"></div>
+        ${item ? html`<button type="button" class="btn btn-perigo btn-p" data-acao="cad.excluir" data-t="${t}" data-id="${item.id}"><i class="fa-solid fa-trash"></i> Excluir</button>` : ''}
+      </form>`,
+      rodape: html`<button class="btn btn-claro" data-fechar type="button">Cancelar</button><button class="btn btn-primario" type="submit" form="form-cad">Salvar</button>`
+    });
+  }
+
+  App.acoes({
+    'cad.novo': d => formItem(d.t, null),
+    'cad.editar': d => formItem(d.t, L[TIPOS[d.t].chave].find(i => i.id === d.id)),
+    'cad.excluir': async d => {
+      if (!await App.confirmar('Excluir este item?', 'Eventos já cadastrados não são alterados.', 'Excluir', true)) return;
+      L = await api('agenda.excluirItem', { tipo: d.t, id: d.id });
+      App.Agenda.invalidarListas(); App.fecharModais(); desenharCadastros(); toast('Excluído.');
+    }
+  });
+  App.forms({
+    'cad.salvar': async d => {
+      L = await api('agenda.salvarItem', d);
+      App.Agenda.invalidarListas(); App.fecharModais(); desenharCadastros(); toast('Salvo!');
+    }
+  });
+
+  // ================================================================ INTEGRAÇÕES
+  let I = null;
+  App.modulo({
+    id: 'integracoes', titulo: 'Integrações', pai: 'mais', perm: 'config.gerenciar',
+    async render(view) {
+      render(view, App.carregandoHtml());
+      I = await api('integracoes.obter');
+      desenharIntegracoes(view);
+    }
+  });
+
+  function desenharIntegracoes(view) {
+    const ent = (n, rot, extra, ajuda) => html`<div class="campo"><label for="in-${n}">${rot}</label><input class="entrada" id="in-${n}" name="${n}" value="${I[n] || ''}" ${raw(extra || '')}>${ajuda ? html`<div class="ajuda">${ajuda}</div>` : ''}</div>`;
+    const lig = (n, t, s) => html`<div class="interruptor"><div><b>${t}</b><small>${s}</small></div>${sw(n, I[n])}</div>`;
+    const status = I.AUTOMACAO_ATIVA ? (I.MODO_TESTE ? ['Ligada em modo teste (nada é publicado)', 'alerta'] : ['Ligada — enviando de verdade', 'ok']) : ['Desligada', 'info'];
+    render(view, html`<div class="cab-pagina"><div><h1>Integrações</h1><p>Homenagens automáticas no Instagram e WhatsApp</p></div></div>
+      <div class="aviso ${status[1]}"><i class="fa-solid fa-robot"></i><div><b>Automação: ${status[0]}</b><br>
+        ${I.GATILHOS ? `Roda todo dia às ${I.HORA_ENVIO}h (com repescagem 4h depois).` : 'Rotina diária ainda não agendada.'}</div></div>
+      <form id="form-int" data-form="int.salvar">
+        <div class="secao"><h2>Automação</h2></div>
+        <div class="cartao pad">
+          ${lig('AUTOMACAO_ATIVA', 'Enviar homenagens automaticamente', 'Todo dia, no horário escolhido')}
+          ${lig('MODO_TESTE', 'Modo teste', 'Gera os cartões e registra "simulado", sem publicar nada')}
+          <div class="linha2" style="margin-top:12px">
+            <div class="campo"><label for="in-HORA_ENVIO">Horário</label><select class="entrada" id="in-HORA_ENVIO" name="HORA_ENVIO">
+              ${Array.from({ length: 17 }, (_, i) => i + 5).map(h => html`<option value="${h}" ${Number(I.HORA_ENVIO) === h ? 'selected' : ''}>${h}h</option>`)}</select></div>
+            ${ent('EMAIL_RELATORIO', 'E-mail do resumo diário', 'type="email" placeholder="opcional"')}
+          </div></div>
+
+        <div class="secao"><h2>Cartão</h2></div>
+        <div class="cartao pad">
+          <div class="campo"><label for="in-MENSAGEM_CARTAO">Mensagem do cartão</label><textarea class="entrada" id="in-MENSAGEM_CARTAO" name="MENSAGEM_CARTAO" maxlength="220">${I.MENSAGEM_CARTAO}</textarea></div>
+          ${ent('RODAPE_CARTAO', 'Rodapé', 'maxlength="60"')}
+          <div class="grupo-btn">
+            <button type="button" class="btn btn-claro btn-p" data-acao="int.modelo"><i class="fa-solid fa-palette"></i> Editar design no Google Slides</button>
+            <button type="button" class="btn btn-claro btn-p" data-acao="int.recriarModelo"><i class="fa-solid fa-rotate"></i> Restaurar padrão</button>
+          </div>
+          <p class="pequeno mudo">No Slides você pode mudar cores, fontes e imagens. Mantenha os marcadores {{NOME}}, {{DATA}}, {{MENSAGEM}} e a forma com {{FOTO}}.</p>
+        </div>
+
+        <div class="secao"><h2>Conta Meta (Facebook)</h2></div>
+        <div class="cartao pad">
+          <div class="aviso info"><i class="fa-solid fa-book"></i><div>Passo a passo para obter o token e os IDs no guia <b>docs/INTEGRACOES.md</b> do projeto.</div></div>
+          <div class="campo"><label for="in-META_TOKEN">Token de acesso (usuário do sistema)</label>
+            <div class="senha-wrap"><input class="entrada" id="in-META_TOKEN" name="META_TOKEN" type="password" autocomplete="off" placeholder="${I.TOKEN_CONFIGURADO ? 'Configurado (termina em ' + I.TOKEN_FINAL + ') — cole outro para trocar' : 'Cole o token aqui'}">
+            <button type="button" class="ver" data-acao="senha.ver" aria-label="Mostrar"><i class="fa-regular fa-eye"></i></button></div>
+            <div class="ajuda">O token fica guardado no servidor e nunca é mostrado de novo.</div></div>
+          ${ent('GRAPH_VERSAO', 'Versão da Graph API', 'maxlength="6"')}
+        </div>
+
+        <div class="secao"><h2><i class="fa-brands fa-instagram"></i> Instagram</h2></div>
+        <div class="cartao pad">
+          ${lig('IG_ATIVO', 'Publicar stories', 'Conta profissional do tipo Empresa (Business)')}
+          ${ent('IG_USER_ID', 'ID da conta do Instagram', 'inputmode="numeric" placeholder="17841400000000000"')}
+          <button type="button" class="btn btn-claro btn-p" data-acao="int.testar" data-c="INSTAGRAM"><i class="fa-solid fa-plug-circle-check"></i> Testar conexão</button>
+        </div>
+
+        <div class="secao"><h2><i class="fa-brands fa-whatsapp"></i> WhatsApp</h2></div>
+        <div class="cartao pad">
+          ${lig('WA_ATIVO', 'Enviar no WhatsApp do dizimista', 'Via WhatsApp Cloud API oficial')}
+          ${ent('WA_PHONE_ID', 'ID do número (Phone number ID)', 'inputmode="numeric"')}
+          <div class="linha2">${ent('WA_TEMPLATE', 'Nome do modelo aprovado', 'maxlength="60"')}${ent('WA_IDIOMA', 'Idioma do modelo', 'maxlength="8"')}</div>
+          ${lig('WA_PARAM_NOME', 'O modelo tem a variável {{1}} = nome', 'Desligue se o texto do modelo não tiver variável')}
+          <div class="campo" style="margin-top:12px"><label for="in-teste">Número para teste <span class="mudo">(opcional)</span></label>
+            <input class="entrada" id="in-teste" type="tel" placeholder="(69) 99999-9999"></div>
+          <button type="button" class="btn btn-claro btn-p" data-acao="int.testar" data-c="WHATSAPP"><i class="fa-solid fa-plug-circle-check"></i> Testar conexão (e enviar teste)</button>
+        </div>
+
+        <div class="secao"><h2>Avançado</h2></div>
+        <div class="cartao pad">${ent('URL_IMAGEM', 'Endereço público da imagem para o Instagram', '', 'Use {id} no lugar do ID do arquivo no Drive.')}</div>
+        <div style="height:12px"></div>
+        <button class="btn btn-primario btn-bloco" type="submit"><i class="fa-solid fa-check"></i> Salvar integrações</button>
+      </form>`);
+  }
+
+  App.forms({
+    'int.salvar': async d => {
+      const valores = Object.assign({}, d);
+      if (!valores.META_TOKEN) delete valores.META_TOKEN;
+      I = await api('integracoes.salvar', { valores });
+      if (I.AUTOMACAO_ATIVA && !I.GATILHOS) I = await api('integracoes.gatilhos', { ativar: true });
+      if (!I.AUTOMACAO_ATIVA && I.GATILHOS) I = await api('integracoes.gatilhos', { ativar: false });
+      desenharIntegracoes($('#view'));
+      toast('Integrações salvas!');
+    }
+  });
+  App.acoes({
+    'int.testar': async (d, el) => {
+      const r = await App.ocupado(el, () => api('integracoes.testar', { canal: d.c, numeroTeste: d.c === 'WHATSAPP' ? ($('#in-teste').value || '') : '' }));
+      App.dialogo({ titulo: 'Conexão OK', texto: r.mensagem, tipo: 'ok', icone: 'fa-circle-check', ok: 'Fechar', cancelar: false });
+    },
+    'int.modelo': async (d, el) => {
+      const janela = window.open('', '_blank');
+      try {
+        const r = await App.ocupado(el, () => api('cartao.modelo'));
+        if (janela) janela.location.href = r.url; else toast('Abra: ' + r.url, 'info', 9000);
+      } catch (e) { if (janela) janela.close(); throw e; }
+    },
+    'int.recriarModelo': async (d, el) => {
+      if (!await App.confirmar('Restaurar o modelo padrão?', 'Um novo modelo será criado; o atual continua no seu Drive, mas deixa de ser usado.', 'Restaurar')) return;
+      await App.ocupado(el, () => api('cartao.modelo', { recriar: true }));
+      toast('Modelo padrão restaurado.');
+    }
+  });
+
+  // ================================================================ ATIVIDADES
+  App.modulo({
+    id: 'atividades', titulo: 'Atividades', pai: 'mais', perm: 'log.ver',
+    async render(view) {
+      render(view, App.carregandoHtml());
+      const l = await api('log.listar');
+      render(view, html`<div class="cab-pagina"><div><h1>Atividades</h1><p>Últimas 200 ações registradas</p></div></div>
+        ${l.length ? html`<div class="cartao pad">${l.map(x => html`<div class="log-item"><b>${x.acao}</b> <span class="mudo">· ${Fmt.dataHora(x.data)}</span>
+          <div class="pequeno">${x.usuario}</div>${x.detalhe ? html`<div class="pequeno mudo">${x.detalhe}</div>` : ''}</div>`)}</div>` : App.vazio('fa-clock-rotate-left', 'Sem registros', '')}`);
+    }
+  });
+})();
+</script>

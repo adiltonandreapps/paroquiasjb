@@ -1,0 +1,492 @@
+<script>
+/* ==========================================================================
+   MÓDULO AGENDA
+   ========================================================================== */
+(() => {
+  const { html, raw, render, Fmt, api, toast, erro, url, $, $$, pode, Arm } = App;
+
+  const S = { porAno: {}, extra: [], listas: null, modo: 'proximos', mes: Fmt.hoje().slice(0, 7), busca: '', categoria: '' };
+  const MODELO_INFO = {
+    CELEBRACAO: { titulo: 'Tipo de celebração', resp: 'Celebrante', desc: 'Intenções e avisos', icone: 'fa-church' },
+    EVENTO: { titulo: 'Título do evento', resp: 'Responsável', desc: 'Informações, pauta e inscrições', icone: 'fa-people-group' },
+    FERIAS: { titulo: '', resp: 'Religioso(a) em férias', desc: 'Observações (substituto, contato...)', icone: 'fa-umbrella-beach' }
+  };
+  const STATUS = { CONFIRMADO: ['Confirmado', 'b-ok'], A_CONFIRMAR: ['A confirmar', 'b-alerta'], CANCELADO: ['Cancelado', 'b-erro'] };
+  const SUGESTOES = ['Santa Missa', 'Missa Dominical', 'Celebração da Palavra', 'Batizado', 'Casamento', 'Adoração ao Santíssimo', 'Confissões', 'Terço', 'Novena', 'Primeira Eucaristia', 'Crisma'];
+
+  // ------------------------------------------------------------ dados
+  async function carregarListas(forcar) {
+    if (S.listas && !forcar) return S.listas;
+    const c = Arm.json('sjb.c.ag.listas');
+    if (c && !forcar) { S.listas = c; api('agenda.listas').then(l => { S.listas = l; Arm.setJson('sjb.c.ag.listas', l); }).catch(() => {}); return c; }
+    S.listas = await api('agenda.listas');
+    Arm.setJson('sjb.c.ag.listas', S.listas);
+    return S.listas;
+  }
+
+  async function carregarAno(ano, forcar) {
+    ano = String(ano);
+    if (S.porAno[ano] && !forcar) return S.porAno[ano];
+    const lista = await api('agenda.listar', { ano: Number(ano) });
+    S.porAno[ano] = lista;
+    Arm.setJson('sjb.c.ag.' + ano, lista);
+    return lista;
+  }
+
+  /** Mostra rápido o que estava salvo no aparelho e atualiza em seguida. */
+  function doCacheLocal(ano) {
+    if (!S.porAno[ano]) { const c = Arm.json('sjb.c.ag.' + ano); if (c) S.porAno[ano] = c; }
+    return S.porAno[ano];
+  }
+
+  function anosNecessarios() {
+    const hoje = Fmt.hoje();
+    if (S.modo === 'mes') return [S.mes.slice(0, 4)];
+    const ano = hoje.slice(0, 4);
+    return Number(hoje.slice(5, 7)) >= 10 && S.modo === 'proximos' ? [ano, String(Number(ano) + 1)] : [ano];
+  }
+
+  function todosCarregados() {
+    const vistos = {}; const out = [];
+    Object.keys(S.porAno).forEach(a => S.porAno[a].forEach(ev => { if (!vistos[ev.id]) { vistos[ev.id] = 1; out.push(ev); } }));
+    S.extra.forEach(ev => { if (!vistos[ev.id]) { vistos[ev.id] = 1; out.push(ev); } });
+    return out;
+  }
+  const acharEvento = id => todosCarregados().find(e => e.id === id);
+
+  const corCategoria = nome => {
+    const c = S.listas && S.listas.categorias.find(k => k.nome === nome);
+    return c ? c.cor : '#C4A45F';
+  };
+  const fotoLocal = nome => {
+    const l = S.listas && S.listas.locais.find(k => k.nome === nome);
+    return l ? url(l.foto) : '';
+  };
+
+  /** Eventos de vários dias aparecem em cada dia (Dia 1 de 3...). */
+  function expandir(lista) {
+    const out = [];
+    lista.forEach(ev => {
+      if (!ev.dataFim || ev.dataFim <= ev.data) { out.push({ ev, dia: ev.data, i: 1, n: 1 }); return; }
+      let dia = ev.data, i = 1;
+      const n = Math.round((Fmt.data(ev.dataFim) - Fmt.data(ev.data)) / 864e5) + 1;
+      while (dia <= ev.dataFim && i <= 400) { out.push({ ev, dia, i, n }); dia = Fmt.somar(dia, 1); i++; }
+    });
+    return out.sort((a, b) => (a.dia + (a.i > 1 ? '00:00' : (a.ev.hora || '99:99'))).localeCompare(b.dia + (b.i > 1 ? '00:00' : (b.ev.hora || '99:99'))));
+  }
+
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  /** Férias (períodos longos) aparecem só uma vez: no primeiro dia visível. */
+  function umaVezFerias(lista) {
+    const vistos = {};
+    return lista.filter(x => {
+      if (x.ev.modelo !== 'FERIAS') return true;
+      if (vistos[x.ev.id]) return false;
+      vistos[x.ev.id] = 1;
+      return true;
+    });
+  }
+
+  function filtrar() {
+    const hoje = Fmt.hoje();
+    const termo = norm(S.busca);
+    return umaVezFerias(expandir(todosCarregados()).filter(x => {
+      if (S.modo === 'proximos' && x.dia < hoje) return false;
+      if (S.modo === 'mes' && x.dia.slice(0, 7) !== S.mes) return false;
+      if (S.modo === 'tudo' && x.dia.slice(0, 4) !== hoje.slice(0, 4)) return false;
+      if (S.categoria && x.ev.categoria !== S.categoria) return false;
+      if (!termo) return true;
+      const e = x.ev;
+      return norm([e.titulo, e.categoria, e.local, e.responsavel, e.palestrante, e.descricao, Fmt.br(x.dia), Fmt.diaSemana(x.dia)].join(' ')).indexOf(termo) !== -1;
+    }));
+  }
+
+  // ------------------------------------------------------------ componentes
+  function horaHtml(ev, i, n) {
+    if (ev.modelo === 'FERIAS') return html`<i class="fa-solid fa-umbrella-beach" style="font-size:1.1rem;color:var(--ouro-esc)"></i><small>Férias</small>`;
+    if (n > 1 && i > 1 && i < n) return html`<i class="fa-solid fa-sun" style="color:var(--ouro-esc)"></i><small>dia todo</small>`;
+    if (n > 1 && i === n) return html`${ev.horaFim || '—'}<small>${ev.horaFim ? 'término' : 'último dia'}</small>`;
+    return ev.hora ? html`${ev.hora}<small>${n > 1 ? 'início' : ''}</small>` : html`—<small>a definir</small>`;
+  }
+
+  function cartaoEvento(ev, dia, mostrarData, i, n) {
+    i = i || 1; n = n || 1;
+    const resp = ev.modelo === 'EVENTO' ? (ev.palestrante || ev.responsavel) : ev.responsavel;
+    const titulo = ev.modelo === 'FERIAS' ? 'Férias: ' + (ev.responsavel || '') : ev.titulo;
+    const st = STATUS[ev.status] || STATUS.CONFIRMADO;
+    const foto = fotoLocal(ev.local);
+    return html`<button class="item evento ${ev.status === 'CANCELADO' ? 'cancelado' : ''}" data-acao="agenda.ver" data-id="${ev.id}">
+      <div class="hora">${horaHtml(ev, i, n)}</div>
+      <div class="corpo" style="border-left-color:${corCategoria(ev.categoria)}">
+        <b>${titulo}</b>
+        ${mostrarData ? html`<div class="linha-info"><i class="fa-regular fa-calendar"></i><span>${Fmt.rotuloDia(dia)}, ${Fmt.curto(dia)}</span></div>` : ''}
+        ${ev.local ? html`<div class="linha-info">${foto ? html`<img src="${foto}" alt="" style="width:16px;height:16px;border-radius:50%;object-fit:cover">` : html`<i class="fa-solid fa-location-dot"></i>`}<span>${ev.local}</span></div>` : ''}
+        ${resp && ev.modelo !== 'FERIAS' ? html`<div class="linha-info"><i class="fa-solid fa-user"></i><span>${resp}</span></div>` : ''}
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <span class="badge b-neutro">${ev.categoria}</span>
+          ${n > 1 && ev.modelo !== 'FERIAS' ? html`<span class="badge b-info">Dia ${i} de ${n}</span>` : ''}
+          ${ev.modelo === 'FERIAS' ? html`<span class="badge b-alerta">${i > 1 ? 'em férias · ' : ''}volta em ${Fmt.br(Fmt.somar(ev.dataFim, 1))}</span>` : ''}
+          ${ev.status !== 'CONFIRMADO' ? html`<span class="badge ${st[1]}">${st[0]}</span>` : ''}
+        </div>
+      </div></button>`;
+  }
+
+  // ------------------------------------------------------------ tela
+  App.modulo({
+    id: 'agenda', titulo: 'Agenda', icone: 'fa-calendar-days', nav: true, ordemNav: 2, perm: 'agenda.ver',
+    async render(view) {
+      render(view, html`
+        <div class="cab-pagina"><div><h1>Agenda</h1><p>Celebrações e eventos da paróquia</p></div>
+          <div class="acoes"><button class="btn btn-claro btn-icone" data-acao="agenda.imprimir" aria-label="Imprimir ou salvar PDF" title="Imprimir / PDF"><i class="fa-solid fa-print"></i></button></div></div>
+        <div class="busca"><i class="fa-solid fa-magnifying-glass"></i>
+          <input class="entrada" type="search" placeholder="Buscar por missa, local, padre..." value="${S.busca}" data-muda="agenda.busca" data-atraso="220" aria-label="Buscar na agenda"></div>
+        <div class="seg" role="tablist">
+          ${[['proximos', 'Próximos'], ['mes', 'Por mês'], ['tudo', 'Ano todo']].map(m => html`<button class="${S.modo === m[0] ? 'ativo' : ''}" data-acao="agenda.modo" data-m="${m[0]}" role="tab">${m[1]}</button>`)}
+        </div>
+        <div id="ag-mes"></div>
+        <div class="chips" id="ag-chips"></div>
+        <div id="ag-lista">${App.esqueleto(5)}</div>
+        ${pode('agenda.editar') ? html`<button class="fab" data-acao="agenda.novo" aria-label="Novo evento"><i class="fa-solid fa-plus"></i></button>` : ''}`);
+      // pinta com o cache local e atualiza
+      anosNecessarios().forEach(doCacheLocal);
+      S.listas = S.listas || Arm.json('sjb.c.ag.listas');
+      if (todosCarregados().length) desenhar();
+      try {
+        await carregarListas();
+        await Promise.all(anosNecessarios().map(a => carregarAno(a, true)));
+        desenhar();
+      } catch (e) { erro(e); if (!todosCarregados().length) render($('#ag-lista'), App.vazio('fa-wifi', 'Não foi possível carregar', e.message)); }
+    }
+  });
+
+  function desenhar() {
+    if (App.E.atual !== 'agenda') return;
+    const mes = $('#ag-mes');
+    if (S.modo === 'mes') {
+      const [a, m] = S.mes.split('-').map(Number);
+      render(mes, html`<div class="nav-mes">
+        <button class="btn btn-claro btn-icone" data-acao="agenda.mes" data-d="-1" aria-label="Mês anterior"><i class="fa-solid fa-chevron-left"></i></button>
+        <b>${Fmt.MESES[m - 1]} ${a}</b>
+        <button class="btn btn-claro btn-icone" data-acao="agenda.mes" data-d="1" aria-label="Próximo mês"><i class="fa-solid fa-chevron-right"></i></button></div>`);
+    } else render(mes, '');
+
+    const cats = (S.listas && S.listas.categorias) || [];
+    render($('#ag-chips'), html`<button class="chip ${!S.categoria ? 'ativo' : ''}" data-acao="agenda.cat" data-c="">Todas</button>
+      ${cats.map(c => html`<button class="chip ${S.categoria === c.nome ? 'ativo' : ''}" data-acao="agenda.cat" data-c="${c.nome}"><span class="ponto" style="background:${c.cor}"></span>${c.nome}</button>`)}`);
+
+    const itens = filtrar();
+    const alvo = $('#ag-lista');
+    if (!itens.length) {
+      render(alvo, App.vazio('fa-calendar-xmark', S.busca ? 'Nada encontrado' : 'Nenhum evento', S.busca ? 'Tente outra palavra.' : (S.modo === 'proximos' ? 'Não há eventos futuros cadastrados.' : 'Não há eventos neste período.')));
+      return;
+    }
+    const grupos = [];
+    itens.forEach(x => {
+      let g = grupos[grupos.length - 1];
+      if (!g || g.dia !== x.dia) { g = { dia: x.dia, itens: [] }; grupos.push(g); }
+      g.itens.push(x);
+    });
+    const hoje = Fmt.hoje();
+    render(alvo, html`${grupos.map(g => html`
+      <div class="dia-cab ${g.dia === hoje ? 'hoje' : ''}" ${g.dia === hoje ? raw('id="ag-hoje"') : ''}><b>${Fmt.rotuloDia(g.dia)}</b><span>${Fmt.curto(g.dia)}${['Hoje', 'Amanhã', 'Ontem'].indexOf(Fmt.rotuloDia(g.dia)) !== -1 ? ' · ' + Fmt.diaSemana(g.dia) : ''}</span></div>
+      <div class="lista">${g.itens.map(x => cartaoEvento(x.ev, x.dia, false, x.i, x.n))}</div>`)}`);
+    if (S.modo === 'tudo') { const h = $('#ag-hoje'); if (h) h.scrollIntoView({ block: 'start' }); }
+  }
+
+  App.mudancas({ 'agenda.busca': v => { S.busca = v; desenhar(); } });
+
+  App.acoes({
+    'agenda.modo': async d => {
+      S.modo = d.m;
+      $$('.seg button').forEach(b => b.classList.toggle('ativo', b.dataset.m === d.m));
+      desenhar();
+      await Promise.all(anosNecessarios().map(a => carregarAno(a)));
+      desenhar();
+    },
+    'agenda.mes': async d => {
+      const [a, m] = S.mes.split('-').map(Number);
+      const dt = new Date(a, m - 1 + Number(d.d), 1);
+      S.mes = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+      desenhar();
+      const ano = S.mes.slice(0, 4);
+      if (!S.porAno[ano]) { doCacheLocal(ano); render($('#ag-lista'), App.esqueleto(3)); await carregarAno(ano); desenhar(); }
+    },
+    'agenda.cat': d => { S.categoria = d.c; desenhar(); },
+    'agenda.ver': d => verEvento(d.id),
+    'agenda.novo': () => formulario(null),
+    'agenda.editar': d => formulario(acharEvento(d.id)),
+    'agenda.excluir': async d => {
+      const ev = acharEvento(d.id);
+      if (!await App.confirmar('Excluir este evento?', ev ? `${ev.titulo} — ${Fmt.br(ev.data)}` : '', 'Excluir', true)) return;
+      const r = await api('agenda.excluir', { id: d.id });
+      App.fecharModais();
+      toast(r.mensagem);
+      await recarregar();
+    },
+    'agenda.compartilhar': d => {
+      const ev = acharEvento(d.id);
+      if (!ev) return;
+      const linhas = [`*${ev.modelo === 'FERIAS' ? 'Férias: ' + ev.responsavel : ev.titulo}*`,
+        `📅 ${textoData(ev)}`];
+      if (ev.local) linhas.push(`📍 ${ev.local}`);
+      const resp = ev.modelo === 'EVENTO' ? (ev.palestrante || ev.responsavel) : (ev.modelo === 'FERIAS' ? '' : ev.responsavel);
+      if (resp) linhas.push(`👤 ${resp}`);
+      if (ev.descricao) linhas.push('', ev.descricao);
+      linhas.push('', App.config.nome);
+      window.open('https://wa.me/?text=' + encodeURIComponent(linhas.join('\n')), '_blank', 'noopener');
+    },
+    'agenda.imprimir': () => telaImprimir()
+  });
+
+  async function recarregar() {
+    await Promise.all(Object.keys(S.porAno).map(a => carregarAno(a, true)));
+    desenhar();
+  }
+
+  function textoData(ev) {
+    if (ev.modelo === 'FERIAS') return `de ${Fmt.br(ev.data)} a ${Fmt.br(ev.dataFim)}`;
+    if (ev.dataFim && ev.dataFim !== ev.data) {
+      return `de ${Fmt.curto(ev.data)}${ev.hora ? ' às ' + ev.hora : ''} até ${Fmt.curto(ev.dataFim)}${ev.horaFim ? ' às ' + ev.horaFim : ''}`;
+    }
+    return Fmt.extenso(ev.data) + (ev.hora ? ' às ' + ev.hora : '') + (ev.horaFim ? ' até ' + ev.horaFim : '');
+  }
+
+  function verEvento(id) {
+    const ev = acharEvento(id);
+    if (!ev) return toast('Evento não encontrado. Atualize a agenda.', 'alerta');
+    const info = MODELO_INFO[ev.modelo] || MODELO_INFO.EVENTO;
+    const st = STATUS[ev.status] || STATUS.CONFIRMADO;
+    const foto = fotoLocal(ev.local);
+    App.sheet({
+      titulo: ev.categoria,
+      corpo: html`
+        ${url(ev.banner) ? html`<div class="banner"><img src="${url(ev.banner)}" alt="Banner do evento"></div>` : ''}
+        <h2 style="font-size:1.35rem;margin-bottom:6px">${ev.modelo === 'FERIAS' ? 'Férias: ' + ev.responsavel : ev.titulo}</h2>
+        <div style="display:flex;gap:6px;margin-bottom:10px"><span class="badge ${st[1]}">${st[0]}</span></div>
+        <div class="det-linha"><i class="fa-regular fa-calendar"></i><div><small>Quando</small><span style="text-transform:none">${textoData(ev)}</span></div></div>
+        ${ev.local ? html`<div class="det-linha">${foto ? html`<img src="${foto}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;margin-top:3px">` : html`<i class="fa-solid fa-location-dot"></i>`}<div><small>Local</small>${ev.local}</div></div>` : ''}
+        ${ev.responsavel ? html`<div class="det-linha"><i class="fa-solid ${info.icone}"></i><div><small>${info.resp}</small>${ev.responsavel}</div></div>` : ''}
+        ${ev.palestrante ? html`<div class="det-linha"><i class="fa-solid fa-chalkboard-user"></i><div><small>Palestrante / formador</small>${ev.palestrante}</div></div>` : ''}
+        ${ev.descricao ? html`<div class="det-linha"><i class="fa-solid fa-note-sticky"></i><div><small>${info.desc}</small><div class="texto-livre">${ev.descricao}</div></div></div>` : ''}
+        ${ev.atualizadoPor ? html`<p class="pequeno mudo" style="margin-top:14px">Última alteração por ${ev.atualizadoPor}${ev.atualizadoEm ? ' em ' + Fmt.dataHora(ev.atualizadoEm) : ''}</p>` : ''}`,
+      rodape: html`
+        <button class="btn btn-claro" data-acao="agenda.compartilhar" data-id="${ev.id}"><i class="fa-brands fa-whatsapp"></i> Enviar</button>
+        ${pode('agenda.editar') ? html`<button class="btn btn-primario" data-acao="agenda.editar" data-id="${ev.id}"><i class="fa-solid fa-pen"></i> Editar</button>` : ''}
+        ${pode('agenda.excluir') ? html`<button class="btn btn-perigo btn-icone" data-acao="agenda.excluir" data-id="${ev.id}" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button>` : ''}`
+    });
+  }
+
+  // ------------------------------------------------------------ formulário
+  async function formulario(ev) {
+    App.fecharModais();
+    const L = await carregarListas();
+    const cats = L.categorias.length ? L.categorias : [{ nome: 'Evento', modelo: 'EVENTO' }];
+    const catAtual = ev ? ev.categoria : cats[0].nome;
+    const modelo = ev ? ev.modelo : (cats.find(c => c.nome === catAtual) || cats[0]).modelo;
+    const localNaLista = ev && L.locais.some(l => l.nome === ev.local);
+    const respNaLista = ev && L.celebrantes.some(c => c.nome === ev.responsavel);
+    const v = ev || { data: S.modo === 'mes' && S.mes !== Fmt.hoje().slice(0, 7) ? S.mes + '-01' : Fmt.hoje(), status: 'CONFIRMADO' };
+    const opt = (lista, atual, rotOutro) => html`<option value="">Selecione...</option>
+      ${lista.map(x => html`<option value="${x.nome}" ${x.nome === atual ? 'selected' : ''}>${x.nome}</option>`)}
+      <option value="__outro" ${atual && !lista.some(x => x.nome === atual) ? 'selected' : ''}>✏️ ${rotOutro}</option>`;
+
+    const m = App.sheet({
+      titulo: ev ? 'Editar evento' : 'Novo evento', classe: 'cheio',
+      corpo: html`<form id="form-agenda" data-form="agenda.salvar" novalidate>
+        <input type="hidden" name="id" value="${ev ? ev.id : ''}">
+        <div class="campo"><label for="ag-cat">Categoria</label>
+          <select class="entrada" id="ag-cat" name="categoria" data-muda="agenda.formCat" required>
+            ${cats.map(c => html`<option value="${c.nome}" data-modelo="${c.modelo}" ${c.nome === catAtual ? 'selected' : ''}>${c.nome}</option>`)}
+          </select></div>
+        <div class="campo" data-modelos="CELEBRACAO EVENTO"><label for="ag-tit" id="ag-tit-rot">Título</label>
+          <input class="entrada" id="ag-tit" name="titulo" maxlength="120" value="${v.titulo || ''}" list="ag-sug" autocomplete="off">
+          <datalist id="ag-sug">${SUGESTOES.map(s => html`<option value="${s}">`)}</datalist></div>
+        <div class="linha2">
+          <div class="campo"><label for="ag-data" id="ag-data-rot">Data</label><input class="entrada" type="date" id="ag-data" name="data" required value="${v.data || ''}"></div>
+          <div class="campo" data-modelos="CELEBRACAO EVENTO"><label for="ag-hora">Horário</label><input class="entrada" type="time" id="ag-hora" name="hora" value="${v.hora || ''}"></div>
+          <div class="campo" data-modelos="FERIAS"><label for="ag-fimf">Volta em</label><input class="entrada" type="date" id="ag-fimf" name="dataFimFerias" value="${v.dataFim || ''}"></div>
+        </div>
+        <div class="linha2" data-modelos="EVENTO">
+          <div class="campo"><label for="ag-fim">Termina em <span class="mudo">(opcional)</span></label><input class="entrada" type="date" id="ag-fim" name="dataFim" value="${v.dataFim || ''}"></div>
+          <div class="campo"><label for="ag-hfim">Horário final</label><input class="entrada" type="time" id="ag-hfim" name="horaFim" value="${v.horaFim || ''}"></div>
+        </div>
+        <div class="campo" data-modelos="CELEBRACAO EVENTO"><label for="ag-local">Local / comunidade</label>
+          <select class="entrada" id="ag-local" name="localSel" data-muda="agenda.formOutro" data-alvo="ag-local-outro">${opt(L.locais, v.local, 'Outro local (digitar)')}</select>
+          <div id="ag-local-outro" ${localNaLista || !v.local ? raw('hidden') : ''} style="margin-top:8px">
+            <input class="entrada" name="localOutro" maxlength="100" placeholder="Nome do local" value="${!localNaLista ? v.local || '' : ''}">
+            ${pode('agenda.cadastros') ? html`<label class="pequeno mudo" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="salvarLocal"> Salvar na lista de locais</label>` : ''}
+          </div></div>
+        <div class="campo"><label for="ag-resp" id="ag-resp-rot">Celebrante</label>
+          <select class="entrada" id="ag-resp" name="respSel" data-muda="agenda.formOutro" data-alvo="ag-resp-outro">${opt(L.celebrantes, v.responsavel, 'Outro nome (digitar)')}</select>
+          <div id="ag-resp-outro" ${respNaLista || !v.responsavel ? raw('hidden') : ''} style="margin-top:8px">
+            <input class="entrada" name="respOutro" maxlength="100" placeholder="Nome" value="${!respNaLista ? v.responsavel || '' : ''}">
+            ${pode('agenda.cadastros') ? html`<label class="pequeno mudo" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="salvarResponsavel"> Salvar na lista de celebrantes</label>` : ''}
+          </div></div>
+        <div class="campo" data-modelos="EVENTO"><label for="ag-pal">Palestrante / formador <span class="mudo">(opcional)</span></label><input class="entrada" id="ag-pal" name="palestrante" maxlength="100" value="${v.palestrante || ''}"></div>
+        <div class="campo" data-modelos="EVENTO"><label for="ag-ban">Link do banner <span class="mudo">(opcional)</span></label><input class="entrada" id="ag-ban" name="banner" inputmode="url" placeholder="https://drive.google.com/..." value="${v.bannerOriginal || ''}">
+          <div class="ajuda">Pode ser um link do Google Drive compartilhado com "qualquer pessoa com o link".</div></div>
+        <div class="campo"><label for="ag-desc" id="ag-desc-rot">Informações</label><textarea class="entrada" id="ag-desc" name="descricao" maxlength="2000">${v.descricao || ''}</textarea></div>
+        <div class="campo"><label for="ag-st">Situação</label><select class="entrada" id="ag-st" name="status">
+          ${Object.keys(STATUS).map(k => html`<option value="${k}" ${v.status === k ? 'selected' : ''}>${STATUS[k][0]}</option>`)}</select></div>
+        ${!ev ? html`<div class="cartao pad" data-modelos="CELEBRACAO EVENTO" style="background:#FBF6EA;box-shadow:none">
+          <div class="campo"><label for="ag-rep">Repetir</label><select class="entrada" id="ag-rep" name="repetir" data-muda="agenda.formRep">
+            <option value="">Não repetir</option><option value="SEMANAL">Toda semana</option><option value="QUINZENAL">A cada 15 dias</option><option value="MENSAL">Todo mês (mesmo dia)</option></select></div>
+          <div class="campo" id="ag-rep-ate" hidden style="margin-bottom:0"><label for="ag-ate">Repetir até</label><input class="entrada" type="date" id="ag-ate" name="repetirAte">
+            <div class="ajuda">Máximo de 60 repetições. Cada uma vira um evento independente.</div></div></div>` : ''}
+      </form>`,
+      rodape: html`<button class="btn btn-claro" data-fechar type="button">Cancelar</button>
+        <button class="btn btn-primario" type="submit" form="form-agenda"><i class="fa-solid fa-check"></i> Salvar</button>`
+    });
+    aplicarModelo(m.el, modelo);
+  }
+
+  function aplicarModelo(raiz, modelo) {
+    const info = MODELO_INFO[modelo] || MODELO_INFO.EVENTO;
+    $$('[data-modelos]', raiz).forEach(el => {
+      const ok = el.dataset.modelos.split(' ').indexOf(modelo) !== -1;
+      el.hidden = !ok;
+      $$('input,select,textarea', el).forEach(i => { i.disabled = !ok; });
+    });
+    const t = $('#ag-tit-rot', raiz); if (t) t.textContent = info.titulo;
+    $('#ag-resp-rot', raiz).textContent = info.resp + (modelo === 'EVENTO' ? ' (opcional)' : '');
+    $('#ag-desc-rot', raiz).textContent = info.desc;
+    $('#ag-data-rot', raiz).textContent = modelo === 'FERIAS' ? 'Início das férias' : (modelo === 'EVENTO' ? 'Começa em' : 'Data');
+    raiz.dataset.modelo = modelo;
+  }
+
+  App.mudancas({
+    'agenda.formCat': (v, el) => {
+      const op = el.selectedOptions[0];
+      aplicarModelo(el.closest('.fundo-modal'), op ? op.dataset.modelo : 'EVENTO');
+    },
+    'agenda.formOutro': (v, el) => {
+      const alvo = document.getElementById(el.dataset.alvo);
+      alvo.hidden = v !== '__outro';
+      if (v === '__outro') { const i = $('input', alvo); if (i) i.focus(); }
+    },
+    'agenda.formRep': v => { $('#ag-rep-ate').hidden = !v; }
+  });
+
+  App.forms({
+    'agenda.salvar': async (d, form) => {
+      const modelo = form.closest('.fundo-modal').dataset.modelo;
+      const local = d.localSel === '__outro' ? (d.localOutro || '').trim() : d.localSel;
+      const resp = d.respSel === '__outro' ? (d.respOutro || '').trim() : d.respSel;
+      if (!d.data) throw new Error('Informe a data.');
+      if (modelo !== 'FERIAS' && !(d.titulo || '').trim()) throw new Error('Informe o ' + MODELO_INFO[modelo].titulo.toLowerCase() + '.');
+      if (modelo !== 'FERIAS' && !local) throw new Error('Informe o local.');
+      if (modelo !== 'EVENTO' && !resp) throw new Error('Informe o ' + MODELO_INFO[modelo].resp.toLowerCase() + '.');
+      if (modelo === 'FERIAS' && !d.dataFimFerias) throw new Error('Informe a data de volta das férias.');
+      if (d.repetir && !d.repetirAte) throw new Error('Informe até quando repetir.');
+      const payload = {
+        id: d.id || '', categoria: d.categoria, modelo, titulo: d.titulo, data: d.data, hora: d.hora || '',
+        dataFim: modelo === 'FERIAS' ? d.dataFimFerias : (modelo === 'EVENTO' ? d.dataFim : ''),
+        horaFim: modelo === 'EVENTO' ? d.horaFim : '', local: modelo === 'FERIAS' ? '' : local, responsavel: resp,
+        palestrante: d.palestrante || '', banner: d.banner || '', descricao: d.descricao || '', status: d.status,
+        repetir: d.repetir || '', repetirAte: d.repetirAte || '',
+        salvarLocal: !!d.salvarLocal && d.localSel === '__outro', salvarResponsavel: !!d.salvarResponsavel && d.respSel === '__outro'
+      };
+      const r = await api('agenda.salvar', payload);
+      App.fecharModais();
+      toast(r.mensagem);
+      if (payload.salvarLocal || payload.salvarResponsavel) await carregarListas(true);
+      const ano = payload.data.slice(0, 4);
+      if (!S.porAno[ano]) S.porAno[ano] = [];
+      await recarregar();
+      if (App.E.atual !== 'agenda') App.ir('agenda');
+    }
+  });
+
+  // ------------------------------------------------------------ impressão / PDF
+  function telaImprimir() {
+    const L = S.listas || { locais: [] };
+    const hoje = Fmt.hoje();
+    App.sheet({
+      titulo: 'Imprimir ou salvar PDF',
+      corpo: html`<form id="form-impr" data-form="agenda.gerarImpressao">
+        <div class="campo"><label for="im-per">Período</label><select class="entrada" id="im-per" name="periodo" data-muda="agenda.periodo">
+          <option value="semana">Próximos 7 dias</option><option value="mes">Este mês</option><option value="proxmes">Próximo mês</option><option value="custom">Escolher datas</option></select></div>
+        <div class="linha2" id="im-datas" hidden>
+          <div class="campo"><label for="im-de">De</label><input class="entrada" type="date" id="im-de" name="de" value="${hoje}"></div>
+          <div class="campo"><label for="im-ate">Até</label><input class="entrada" type="date" id="im-ate" name="ate" value="${Fmt.somar(hoje, 30)}"></div></div>
+        <div class="campo"><label for="im-loc">Local</label><select class="entrada" id="im-loc" name="local"><option value="">Todos os locais</option>
+          ${L.locais.map(l => html`<option value="${l.nome}">${l.nome}</option>`)}</select></div>
+        <div class="aviso info"><i class="fa-solid fa-circle-info"></i><div>Abre uma folha timbrada em nova aba. Para PDF, escolha "Salvar como PDF" na impressão.</div></div>
+      </form>`,
+      rodape: html`<button class="btn btn-primario" type="submit" form="form-impr"><i class="fa-solid fa-print"></i> Gerar documento</button>`
+    });
+  }
+
+  App.mudancas({ 'agenda.periodo': v => { $('#im-datas').hidden = v !== 'custom'; } });
+
+  App.forms({
+    'agenda.gerarImpressao': async d => {
+      const janela = window.open('', '_blank'); // abre já, para o navegador não bloquear
+      if (!janela) throw new Error('O navegador bloqueou a nova aba. Permita pop-ups para este site.');
+      janela.document.write('<p style="font-family:sans-serif;padding:20px">Preparando a agenda...</p>');
+      const hoje = Fmt.hoje(); const d0 = Fmt.data(hoje);
+      let de = hoje, ate = Fmt.somar(hoje, 6);
+      if (d.periodo === 'mes') { de = hoje.slice(0, 8) + '01'; ate = Fmt.iso(new Date(d0.getFullYear(), d0.getMonth() + 1, 0)); }
+      if (d.periodo === 'proxmes') { de = Fmt.iso(new Date(d0.getFullYear(), d0.getMonth() + 1, 1)); ate = Fmt.iso(new Date(d0.getFullYear(), d0.getMonth() + 2, 0)); }
+      if (d.periodo === 'custom') { de = d.de; ate = d.ate; if (!de || !ate || ate < de) { janela.close(); throw new Error('Datas inválidas.'); } }
+      try {
+        const anos = []; for (let a = Number(de.slice(0, 4)); a <= Number(ate.slice(0, 4)); a++) anos.push(String(a));
+        await Promise.all(anos.map(a => carregarAno(a)));
+      } catch (e) { janela.close(); throw e; }
+      const itens = umaVezFerias(expandir(todosCarregados()).filter(x => x.dia >= de && x.dia <= ate && (!d.local || x.ev.local === d.local) && x.ev.status !== 'CANCELADO'));
+      janela.document.open();
+      janela.document.write(String(documentoImpressao(itens, de, ate, d.local)));
+      janela.document.close();
+      App.fecharModais();
+    }
+  });
+
+  function documentoImpressao(itens, de, ate, local) {
+    const c = App.config;
+    const linhas = itens.map(x => {
+      const e = x.ev;
+      const dom = Fmt.data(x.dia).getDay() === 0;
+      const resp = e.modelo === 'EVENTO' ? (e.palestrante || e.responsavel) : e.responsavel;
+      const hora = e.modelo === 'FERIAS' ? 'Período' : (x.n > 1 && x.i > 1 ? (x.i === x.n && e.horaFim ? 'até ' + e.horaFim : 'Dia todo') : (e.hora || '—'));
+      return html`<tr class="${dom ? 'dom' : ''}"><td><b>${Fmt.diaSemana(x.dia)}</b><br>${Fmt.br(x.dia)}</td><td>${hora}</td>
+        <td>${e.modelo === 'FERIAS' ? 'Ausente' : e.local}</td><td><b>${e.modelo === 'FERIAS' ? 'Férias até ' + Fmt.br(e.dataFim) : e.titulo}</b>${x.n > 1 ? html`<br><small>Dia ${x.i} de ${x.n}</small>` : ''}</td>
+        <td>${resp || '—'}</td><td class="obs">${e.descricao || ''}</td></tr>`;
+    });
+    return html`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Agenda - ${c.nome}</title><style>
+      @page{size:A4 portrait;margin:12mm}
+      body{font-family:"Segoe UI",Arial,sans-serif;color:#381F00;margin:0;background:#eee}
+      .folha{background:#fff;max-width:210mm;margin:12px auto;padding:12mm;box-sizing:border-box}
+      .cab{display:flex;align-items:center;gap:14px;border-bottom:2px solid #C4A45F;padding-bottom:10px;margin-bottom:12px}
+      .cab img{width:58px;height:58px;border-radius:50%;border:2px solid #C4A45F;object-fit:cover}
+      h1{font-size:18px;margin:0} .sub{font-size:11px;color:#786450}
+      .per{display:inline-block;background:#F3F0E8;border:1px solid #EAE1CD;border-radius:6px;padding:3px 10px;font-size:11px;font-weight:bold;margin-bottom:10px}
+      table{width:100%;border-collapse:collapse;font-size:10.5px}
+      th{background:#381F00;color:#F3F0E8;text-align:left;padding:6px;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em}
+      td{padding:6px;border-bottom:1px solid #EAE1CD;vertical-align:top}
+      tr.dom td{background:#FBF4E3} td.obs{font-size:9.5px;color:#555;white-space:pre-wrap}
+      .ass{display:flex;justify-content:space-between;align-items:flex-end;margin-top:40px;page-break-inside:avoid}
+      .carimbo{width:170px;height:64px;border:1px dashed #C4A45F;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#8c7864;text-transform:uppercase}
+      .linha{width:240px;text-align:center;font-size:11px}.linha div{border-top:1px solid #381F00;margin-bottom:4px}
+      .rod{margin-top:14px;border-top:1px solid #EAE1CD;padding-top:6px;font-size:9px;color:#888;display:flex;justify-content:space-between}
+      .barra{max-width:210mm;margin:12px auto 0;display:flex;justify-content:flex-end}
+      .barra button{background:#381F00;color:#F3F0E8;border:0;border-radius:6px;padding:10px 18px;font-weight:bold;cursor:pointer}
+      @media print{body{background:#fff}.barra{display:none}.folha{margin:0;padding:0;max-width:none}}
+    </style></head><body>
+      <div class="barra"><button onclick="window.print()">Imprimir / Salvar PDF</button></div>
+      <div class="folha">
+        <div class="cab">${url(c.logo) ? html`<img src="${url(c.logo)}" alt="">` : ''}<div><h1>${c.nome}</h1>
+          <div class="sub">${c.cidade}${c.telefone ? ' · Tel: ' + c.telefone : ''}${c.email ? ' · ' + c.email : ''}</div></div></div>
+        <div class="per">Agenda de ${Fmt.br(de)} a ${Fmt.br(ate)}${local ? ' · ' + local : ''}</div>
+        <table><thead><tr><th style="width:15%">Data</th><th style="width:9%">Hora</th><th style="width:18%">Local</th><th style="width:20%">Celebração / Evento</th><th style="width:16%">Responsável</th><th>Observações</th></tr></thead>
+          <tbody>${linhas.length ? linhas : html`<tr><td colspan="6" style="text-align:center;padding:24px;color:#888">Nenhum evento no período.</td></tr>`}</tbody></table>
+        <div class="ass"><div class="carimbo">Carimbo da secretaria</div><div class="linha"><div></div><b>${c.paroco || 'Pároco'}</b><br>Pároco</div></div>
+        <div class="rod"><span>${c.nome}</span><span>Emitido em ${new Date().toLocaleDateString('pt-BR')}</span></div>
+      </div>
+      <script>setTimeout(function(){window.print()},500)<\/script></body></html>`;
+  }
+
+  // exposto para a tela inicial e outros módulos
+  App.Agenda = { registrar: lista => { S.extra = lista || []; }, cartaoEvento: (ev, dia, mostrarData) => cartaoEvento(ev, dia, mostrarData), carregarListas, invalidarListas: () => { S.listas = null; Arm.del('sjb.c.ag.listas'); } };
+})();
+</script>

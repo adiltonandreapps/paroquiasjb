@@ -1,0 +1,11 @@
+# Configuração local do clasp (cada computador tem a sua)
+.clasp.json
+.clasprc.json
+scripts/deployment-id.txt
+
+# Sistema / editores
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

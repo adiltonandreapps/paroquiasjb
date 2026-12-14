@@ -1,0 +1,414 @@
+<script>
+/* ==========================================================================
+   MÓDULO ANIVERSARIANTES DIZIMISTAS
+   ========================================================================== */
+(() => {
+  const { html, raw, render, Fmt, api, toast, erro, url, $, $$, pode } = App;
+  const A = { aba: 'hoje', mes: new Date().getMonth() + 1, busca: '', situacao: 'ATIVOS', pagina: 1, itens: [], total: 0, paginas: 1 };
+  const MESES_T = Fmt.MESES.map(m => m.charAt(0).toUpperCase() + m.slice(1));
+
+  const avatar = (p, classe) => html`<div class="avatar ${classe || ''}">${url(p.mini) ? html`<img src="${url(p.mini)}" alt="" loading="lazy">` : Fmt.iniciais(p.nomeCartao || p.nome)}</div>`;
+  const STATUS_ENVIO = { ENVIADO: ['Enviado', 'b-ok'], SIMULADO: ['Simulado', 'b-info'], ERRO: ['Erro', 'b-erro'], JA_ENVIADO: ['Já enviado', 'b-neutro'] };
+  const ICONE_CANAL = { INSTAGRAM: 'fa-brands fa-instagram', WHATSAPP: 'fa-brands fa-whatsapp' };
+
+  App.modulo({
+    id: 'aniversariantes', titulo: 'Aniversariantes', rotuloNav: 'Aniversários', icone: 'fa-cake-candles', nav: true, ordemNav: 3, perm: 'aniversariantes.ver',
+    render(view) {
+      const abas = [['hoje', 'Hoje'], ['mes', 'Mês'], ['todos', 'Todos']];
+      if (pode('aniversariantes.enviar')) abas.push(['envios', 'Envios']);
+      render(view, html`
+        <div class="cab-pagina"><div><h1>Aniversariantes</h1><p>Dizimistas da paróquia</p></div></div>
+        <div class="seg" role="tablist">${abas.map(a => html`<button class="${A.aba === a[0] ? 'ativo' : ''}" data-acao="aniv.aba" data-a="${a[0]}" role="tab">${a[1]}</button>`)}</div>
+        <div id="an-conteudo"></div>
+        ${pode('aniversariantes.editar') ? html`<button class="fab" data-acao="aniv.novo" aria-label="Cadastrar dizimista"><i class="fa-solid fa-user-plus"></i></button>` : ''}`);
+      return desenharAba();
+    }
+  });
+
+  async function desenharAba() {
+    const alvo = $('#an-conteudo');
+    if (!alvo) return;
+    render(alvo, App.esqueleto(3));
+    try {
+      if (A.aba === 'hoje') await abaHoje(alvo);
+      else if (A.aba === 'mes') await abaMes(alvo);
+      else if (A.aba === 'todos') await abaTodos(alvo, true);
+      else if (A.aba === 'envios') await abaEnvios(alvo);
+    } catch (e) { render(alvo, App.vazio('fa-triangle-exclamation', 'Não foi possível carregar', e.message)); }
+  }
+
+  // ------------------------------------------------------------ HOJE
+  async function abaHoje(alvo) {
+    const lista = await api('aniv.dia');
+    const hoje = Fmt.hoje();
+    if (!lista.length) {
+      const mes = await api('aniv.mes', { mes: Number(hoje.slice(5, 7)) });
+      const prox = mes.filter(p => Number(p.dia) > Number(hoje.slice(8, 10))).slice(0, 5);
+      render(alvo, html`${App.vazio('fa-cake-candles', 'Nenhum aniversariante hoje', Fmt.extenso(hoje))}
+        ${prox.length ? html`<div class="secao"><h2>Próximos deste mês</h2></div><div class="lista">${prox.map(itemMes)}</div>` : ''}`);
+      return;
+    }
+    render(alvo, html`<p class="mudo pequeno" style="margin:0 0 12px">${Fmt.extenso(hoje).replace(/^./, c => c.toUpperCase())}</p>
+      <div class="tiles" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${lista.map(p => html`
+      <div class="cartao aniv-hoje">
+        ${avatar(p, 'xg')}
+        <b>${p.nomeCartao || p.nome}</b><span class="pequeno mudo">${p.nome}${p.comunidade ? ' · ' + p.comunidade : ''}</span>
+        <div class="canais">
+          ${canalBadge('INSTAGRAM', p.consenteInstagram, p.envios)}
+          ${canalBadge('WHATSAPP', p.consenteWhatsapp && !!p.whatsapp, p.envios)}
+        </div>
+        <div class="grupo-btn" style="width:100%">
+          <button class="btn btn-claro btn-p" data-acao="aniv.cartao" data-id="${p.id}"><i class="fa-solid fa-image"></i> Cartão</button>
+          ${pode('aniversariantes.enviar') ? html`<button class="btn btn-ouro btn-p" data-acao="aniv.enviar" data-id="${p.id}"><i class="fa-solid fa-paper-plane"></i> Enviar</button>` : ''}
+          <button class="btn btn-claro btn-p btn-icone" data-acao="aniv.ver" data-id="${p.id}" aria-label="Detalhes"><i class="fa-solid fa-ellipsis"></i></button>
+        </div>
+      </div>`)}</div>`);
+  }
+
+  function canalBadge(canal, consente, envios) {
+    const e = (envios || []).filter(x => x.canal === canal).pop();
+    const nome = canal === 'INSTAGRAM' ? 'Instagram' : 'WhatsApp';
+    if (!consente) return html`<span class="badge b-neutro" title="Sem autorização"><i class="${ICONE_CANAL[canal]}"></i> ${nome}: não autorizado</span>`;
+    if (!e) return html`<span class="badge b-alerta"><i class="${ICONE_CANAL[canal]}"></i> ${nome}: pendente</span>`;
+    const st = STATUS_ENVIO[e.status] || ['?', 'b-neutro'];
+    return html`<span class="badge ${st[1]}" title="${e.detalhe || ''}"><i class="${ICONE_CANAL[canal]}"></i> ${nome}: ${st[0].toLowerCase()}</span>`;
+  }
+
+  // ------------------------------------------------------------ MÊS
+  function itemMes(p) {
+    const ano = new Date().getFullYear();
+    const dow = Fmt.DIAS_C[new Date(ano, p.mes - 1, p.dia).getDay()];
+    const ehHoje = p.mes === new Date().getMonth() + 1 && p.dia === new Date().getDate();
+    return html`<button class="item" data-acao="aniv.ver" data-id="${p.id}" ${ehHoje ? raw('style="border-color:var(--ouro)"') : ''}>
+      <div class="dia-num">${p.dia}<small>${dow}</small></div>${avatar(p)}
+      <div class="corpo"><b>${p.nomeCartao || p.nome}</b><span>${p.nome}${p.comunidade ? ' · ' + p.comunidade : ''}</span></div>
+      ${ehHoje ? html`<span class="badge b-ouro">Hoje</span>` : ''}</button>`;
+  }
+
+  async function abaMes(alvo) {
+    render(alvo, html`<div class="nav-mes">
+        <button class="btn btn-claro btn-icone" data-acao="aniv.mesNav" data-d="-1" aria-label="Mês anterior"><i class="fa-solid fa-chevron-left"></i></button>
+        <b>${Fmt.MESES[A.mes - 1]}</b>
+        <button class="btn btn-claro btn-icone" data-acao="aniv.mesNav" data-d="1" aria-label="Próximo mês"><i class="fa-solid fa-chevron-right"></i></button></div>
+      <div id="an-mes">${App.esqueleto(4)}</div>`);
+    const lista = await api('aniv.mes', { mes: A.mes });
+    render($('#an-mes'), lista.length ? html`<p class="pequeno mudo" style="margin:0 0 10px">${lista.length} aniversariante(s)</p><div class="lista">${lista.map(itemMes)}</div>`
+      : App.vazio('fa-calendar', 'Ninguém neste mês', 'Cadastre os dizimistas para vê-los aqui.'));
+  }
+
+  // ------------------------------------------------------------ TODOS
+  async function abaTodos(alvo, reiniciar) {
+    if (reiniciar) {
+      A.pagina = 1; A.itens = [];
+      render(alvo, html`<div class="busca"><i class="fa-solid fa-magnifying-glass"></i>
+          <input class="entrada" type="search" placeholder="Buscar por nome, comunidade ou telefone" value="${A.busca}" data-muda="aniv.busca" data-atraso="300" aria-label="Buscar dizimista"></div>
+        <div class="chips">${[['ATIVOS', 'Ativos'], ['INATIVOS', 'Inativos'], ['TODOS', 'Todos']].map(s => html`<button class="chip ${A.situacao === s[0] ? 'ativo' : ''}" data-acao="aniv.situacao" data-s="${s[0]}">${s[1]}</button>`)}</div>
+        <div id="an-todos">${App.esqueleto(5)}</div>`);
+    }
+    const r = await api('aniv.listar', { busca: A.busca, situacao: A.situacao, pagina: A.pagina, porPagina: 30 });
+    A.itens = A.pagina === 1 ? r.itens : A.itens.concat(r.itens);
+    A.total = r.total; A.paginas = r.paginas;
+    const box = $('#an-todos');
+    if (!box) return;
+    if (!A.itens.length) {
+      render(box, App.vazio('fa-users', A.busca ? 'Nada encontrado' : 'Nenhum dizimista cadastrado', A.busca ? 'Tente outro nome.' : 'Toque no botão + para cadastrar.'));
+      return;
+    }
+    render(box, html`<p class="pequeno mudo" style="margin:0 0 10px">${A.total} cadastro(s)</p>
+      <div class="lista">${A.itens.map(p => html`<button class="item" data-acao="aniv.ver" data-id="${p.id}">${avatar(p)}
+        <div class="corpo"><b>${p.nome}</b><span>${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}${p.comunidade ? ' · ' + p.comunidade : ''}</span></div>
+        ${!p.ativo ? html`<span class="badge b-neutro">Inativo</span>` : ''}<i class="fa-solid fa-chevron-right seta"></i></button>`)}</div>
+      ${A.pagina < A.paginas ? html`<div class="paginacao"><button class="btn btn-claro" data-acao="aniv.mais">Carregar mais</button></div>` : ''}`);
+  }
+
+  // ------------------------------------------------------------ ENVIOS
+  async function abaEnvios(alvo) {
+    const lista = await api('aniv.envios', { limite: 120 });
+    render(alvo, html`<div class="cartao pad" style="margin-bottom:14px">
+        <b style="color:var(--marrom)">Rotina automática</b>
+        <p class="pequeno mudo" style="margin:4px 0 12px">Todos os dias o sistema gera os cartões e envia as homenagens sozinho. Use o botão abaixo para rodar agora (não repete envios já feitos hoje).</p>
+        <button class="btn btn-primario btn-bloco" data-acao="aniv.rotina"><i class="fa-solid fa-play"></i> Executar a rotina de hoje agora</button></div>
+      ${lista.length ? html`<div class="cartao pad">${lista.map(e => {
+        const st = STATUS_ENVIO[e.status] || [e.status, 'b-neutro'];
+        return html`<div class="log-item"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+          <b><i class="${ICONE_CANAL[e.canal] || 'fa-solid fa-paper-plane'}"></i> ${e.nome}</b><span class="badge ${st[1]}">${st[0]}</span></div>
+          <div class="mudo pequeno">${Fmt.br(e.data)} · ${e.origem === 'AUTOMATICO' ? 'automático' : e.origem}</div>
+          ${e.detalhe ? html`<div class="pequeno" style="margin-top:2px">${e.detalhe}</div>` : ''}</div>`;
+      })}</div>` : App.vazio('fa-paper-plane', 'Nenhum envio ainda', 'Os envios aparecem aqui.')}`);
+  }
+
+  // ------------------------------------------------------------ ações
+  App.mudancas({ 'aniv.busca': v => { A.busca = v; A.pagina = 1; abaTodos($('#an-conteudo'), false).catch(erro); } });
+
+  App.acoes({
+    'aniv.aba': d => { A.aba = d.a; $$('.seg button').forEach(b => b.classList.toggle('ativo', b.dataset.a === d.a)); return desenharAba(); },
+    'aniv.mesNav': d => { A.mes = ((A.mes - 1 + Number(d.d) + 12) % 12) + 1; return abaMes($('#an-conteudo')); },
+    'aniv.situacao': d => { A.situacao = d.s; return abaTodos($('#an-conteudo'), true); },
+    'aniv.mais': (d, el) => App.ocupado(el, () => { A.pagina++; return abaTodos($('#an-conteudo'), false); }),
+    'aniv.ver': d => verPessoa(d.id),
+    'aniv.novo': () => formulario(null),
+    'aniv.editar': async (d, el) => {
+      const p = await App.ocupado(el, () => api('aniv.obter', { id: d.id, comFoto: true }));
+      formulario(p);
+    },
+    'aniv.excluir': async d => {
+      if (!await App.confirmar('Excluir este cadastro?', 'A foto também será apagada. Esta ação não pode ser desfeita.', 'Excluir', true)) return;
+      const r = await api('aniv.excluir', { id: d.id });
+      App.fecharModais(); toast(r.mensagem); desenharAba();
+    },
+    'aniv.cartao': d => verCartao(d.id),
+    'aniv.enviar': d => telaEnviar(d.id),
+    'aniv.rotina': async (d, el) => {
+      if (!await App.confirmar('Executar a rotina agora?', 'Gera os cartões de hoje e envia para quem ainda não recebeu. Pode levar alguns minutos.', 'Executar')) return;
+      const r = await App.ocupado(el, () => api('aniv.rotina'));
+      App.dialogo({ titulo: 'Rotina executada', texto: r.mensagem, icone: 'fa-circle-check', tipo: 'ok', ok: 'Fechar', cancelar: false });
+      desenharAba();
+    }
+  });
+
+  async function verPessoa(id) {
+    const m = App.sheet({ titulo: 'Dizimista', corpo: App.carregandoHtml() });
+    try {
+      const p = await api('aniv.obter', { id, comFoto: true });
+      const foto = url(p.foto) || url(p.mini);
+      const wa = String(p.whatsapp || '').replace(/\D/g, '');
+      m.corpoHtml(html`<div class="centro" style="margin-bottom:10px">
+          <div class="avatar xg" style="margin:0 auto 10px">${foto ? html`<img src="${foto}" alt="">` : Fmt.iniciais(p.nome)}</div>
+          <h2 style="font-size:1.3rem">${p.nome}</h2>
+          ${!p.ativo ? html`<span class="badge b-neutro">Inativo</span>` : ''}</div>
+        <div class="det-linha"><i class="fa-solid fa-cake-candles"></i><div><small>Aniversário</small>${p.dia} de ${Fmt.MESES[p.mes - 1]}${p.ano ? ' · nasceu em ' + p.ano : ''}</div></div>
+        <div class="det-linha"><i class="fa-solid fa-signature"></i><div><small>Nome no cartão</small>${p.nomeCartao || '—'}</div></div>
+        ${p.comunidade ? html`<div class="det-linha"><i class="fa-solid fa-church"></i><div><small>Comunidade</small>${p.comunidade}</div></div>` : ''}
+        ${wa ? html`<div class="det-linha"><i class="fa-brands fa-whatsapp"></i><div><small>WhatsApp</small><a href="${'https://wa.me/' + wa}" target="_blank" rel="noopener">${Fmt.telefone(wa)}</a></div></div>` : ''}
+        <div class="det-linha"><i class="fa-solid fa-shield-halved"></i><div><small>Autorizações (LGPD)</small>
+          Instagram: <b>${p.consenteInstagram ? 'sim' : 'não'}</b> · WhatsApp: <b>${p.consenteWhatsapp ? 'sim' : 'não'}</b></div></div>
+        ${p.observacoes ? html`<div class="det-linha"><i class="fa-solid fa-note-sticky"></i><div><small>Observações</small><div class="texto-livre">${p.observacoes}</div></div></div>` : ''}`);
+      const rod = document.createElement('div');
+      rod.className = 'sheet-rodape';
+      render(rod, html`<button class="btn btn-claro" data-acao="aniv.cartao" data-id="${p.id}"><i class="fa-solid fa-image"></i> Cartão</button>
+        ${pode('aniversariantes.enviar') ? html`<button class="btn btn-ouro" data-acao="aniv.enviar" data-id="${p.id}"><i class="fa-solid fa-paper-plane"></i></button>` : ''}
+        ${pode('aniversariantes.editar') ? html`<button class="btn btn-primario" data-acao="aniv.editar" data-id="${p.id}"><i class="fa-solid fa-pen"></i> Editar</button>` : ''}
+        ${pode('aniversariantes.excluir') ? html`<button class="btn btn-perigo btn-icone" data-acao="aniv.excluir" data-id="${p.id}" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button>` : ''}`);
+      $('.sheet', m.el).appendChild(rod);
+    } catch (e) { m.fechar(); erro(e); }
+  }
+
+  async function verCartao(id) {
+    const m = App.sheet({ titulo: 'Cartão de aniversário', classe: 'largo', corpo: App.carregandoHtml('Gerando o cartão... isso pode levar até 20 segundos.') });
+    try {
+      const r = await api('aniv.cartao', { id });
+      m.corpoHtml(html`<div class="cartao-previa"><img src="${url(r.imagem)}" alt="Prévia do cartão"></div>
+        <p class="centro pequeno mudo" style="margin-top:12px">No celular, toque e segure a imagem para salvar ou compartilhar.<br>A data do cartão é sempre a do dia do envio.</p>`);
+    } catch (e) { m.fechar(); erro(e); }
+  }
+
+  async function telaEnviar(id) {
+    const p = await api('aniv.obter', { id });
+    const op = (canal, ok, motivo) => html`<label class="check" ${!ok ? raw('style="opacity:.55"') : ''}>
+      <input type="checkbox" name="${canal}" ${ok ? 'checked' : 'disabled'}>
+      <div><b><i class="${ICONE_CANAL[canal]}"></i> ${canal === 'INSTAGRAM' ? 'Story no Instagram da paróquia' : 'WhatsApp da pessoa'}</b><small>${ok ? 'Autorizado' : motivo}</small></div></label>`;
+    App.sheet({
+      titulo: 'Enviar homenagem',
+      corpo: html`<form id="form-envio" data-form="aniv.enviarForm"><input type="hidden" name="id" value="${p.id}">
+        <p class="mudo pequeno" style="margin-top:0">Para <b>${p.nome}</b>. O sistema não repete um envio já feito hoje.</p>
+        ${op('INSTAGRAM', p.consenteInstagram, 'A pessoa não autorizou o Instagram')}
+        ${op('WHATSAPP', p.consenteWhatsapp && !!p.whatsapp, p.whatsapp ? 'A pessoa não autorizou o WhatsApp' : 'WhatsApp não cadastrado')}
+        <label class="pequeno mudo" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="forcar"> Reenviar mesmo se já foi enviado hoje</label>
+        <div class="aviso info" style="margin-top:14px"><i class="fa-solid fa-circle-info"></i><div>Se o <b>modo teste</b> estiver ligado, nada é publicado: o envio fica registrado como "simulado".</div></div>
+      </form>`,
+      rodape: html`<button class="btn btn-ouro" type="submit" form="form-envio"><i class="fa-solid fa-paper-plane"></i> Enviar agora</button>`
+    });
+  }
+
+  App.forms({
+    'aniv.enviarForm': async d => {
+      const canais = ['INSTAGRAM', 'WHATSAPP'].filter(c => d[c]);
+      if (!canais.length) throw new Error('Escolha ao menos um canal.');
+      const r = await api('aniv.enviar', { id: d.id, canais, forcar: !!d.forcar });
+      App.fecharModais();
+      App.dialogo({
+        titulo: 'Resultado do envio', icone: 'fa-paper-plane', tipo: 'info', ok: 'Fechar', cancelar: false,
+        corpo: html`<div style="text-align:left">${r.resultados.map(x => {
+          const st = STATUS_ENVIO[x.status] || [x.status, 'b-neutro'];
+          return html`<div class="log-item"><b><i class="${ICONE_CANAL[x.canal]}"></i> ${x.canal}</b> <span class="badge ${st[1]}">${st[0]}</span>
+            ${x.detalhe ? html`<div class="pequeno mudo">${x.detalhe}</div>` : ''}</div>`;
+        })}</div>`
+      });
+      if (A.aba === 'hoje' || A.aba === 'envios') desenharAba();
+    }
+  });
+
+  // ------------------------------------------------------------ formulário + recorte de foto
+  const R = { img: null, base: 1, zoom: 1, x: 0, y: 0, mudou: false, remover: false, T: 480 };
+
+  function rDesenhar() {
+    const cv = $('#rec-canvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#EAE1CD';
+    ctx.fillRect(0, 0, R.T, R.T);
+    if (!R.img) {
+      ctx.fillStyle = '#C9B48A';
+      ctx.beginPath(); ctx.arc(R.T / 2, R.T * 0.40, R.T * 0.16, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(R.T / 2, R.T * 0.88, R.T * 0.32, R.T * 0.26, 0, Math.PI, 0); ctx.fill();
+      return;
+    }
+    const e = R.base * R.zoom;
+    ctx.drawImage(R.img, R.x, R.y, R.img.width * e, R.img.height * e);
+  }
+
+  function rLimitar() {
+    const e = R.base * R.zoom;
+    const w = R.img.width * e, h = R.img.height * e;
+    R.x = Math.min(0, Math.max(R.T - w, R.x));
+    R.y = Math.min(0, Math.max(R.T - h, R.y));
+  }
+
+  function rCarregar(src, novo) {
+    const img = new Image();
+    img.onload = () => {
+      R.img = img; R.base = Math.max(R.T / img.width, R.T / img.height); R.zoom = 1;
+      R.x = (R.T - img.width * R.base) / 2; R.y = (R.T - img.height * R.base) / 2;
+      R.mudou = !!novo; R.remover = false;
+      const z = $('#rec-zoom'); if (z) { z.value = 1; z.disabled = false; }
+      rDesenhar();
+    };
+    img.onerror = () => toast('Não foi possível abrir esta imagem.', 'erro');
+    img.src = src;
+  }
+
+  function rExportar(tam, circulo, tipo, qualidade) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = tam;
+    const ctx = cv.getContext('2d');
+    const k = tam / R.T, e = R.base * R.zoom;
+    if (circulo) { ctx.beginPath(); ctx.arc(tam / 2, tam / 2, tam / 2, 0, Math.PI * 2); ctx.closePath(); ctx.clip(); }
+    else { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tam, tam); }
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(R.img, R.x * k, R.y * k, R.img.width * e * k, R.img.height * e * k);
+    return cv.toDataURL(tipo, qualidade);
+  }
+
+  function rLigar() {
+    const cv = $('#rec-canvas');
+    if (!cv) return;
+    let ini = null;
+    cv.addEventListener('pointerdown', ev => { if (!R.img) return; ini = { x: ev.clientX, y: ev.clientY, ox: R.x, oy: R.y }; cv.setPointerCapture(ev.pointerId); });
+    cv.addEventListener('pointermove', ev => {
+      if (!ini) return;
+      const f = R.T / cv.getBoundingClientRect().width;
+      R.x = ini.ox + (ev.clientX - ini.x) * f; R.y = ini.oy + (ev.clientY - ini.y) * f;
+      rLimitar(); rDesenhar(); R.mudou = true;
+    });
+    const fim = () => { ini = null; };
+    cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
+  }
+
+  App.mudancas({
+    'aniv.arquivo': (v, el) => {
+      const f = el.files && el.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) return toast('Escolha um arquivo de imagem.', 'erro');
+      if (f.size > 25 * 1024 * 1024) return toast('Imagem muito grande (máx. 25 MB).', 'erro');
+      rCarregar(URL.createObjectURL(f), true);
+    },
+    'aniv.zoom': v => {
+      if (!R.img) return;
+      const c = R.T / 2, eAnt = R.base * R.zoom;
+      const px = (c - R.x) / eAnt, py = (c - R.y) / eAnt;
+      R.zoom = Number(v);
+      const e = R.base * R.zoom;
+      R.x = c - px * e; R.y = c - py * e;
+      rLimitar(); rDesenhar(); R.mudou = true;
+    },
+    'aniv.tel': (v, el) => {
+      const d = v.replace(/\D/g, '').slice(0, 11);
+      el.value = d.length > 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d;
+    },
+    'aniv.comunidade': (v, el) => { $('#an-com-outro').hidden = v !== '__outro'; }
+  });
+
+  App.acoes({
+    'aniv.removerFoto': () => { R.img = null; R.remover = true; R.mudou = false; const z = $('#rec-zoom'); if (z) z.disabled = true; rDesenhar(); },
+    'aniv.escolherFoto': () => $('#an-arquivo').click()
+  });
+
+  async function formulario(p) {
+    App.fecharModais();
+    Object.assign(R, { img: null, base: 1, zoom: 1, x: 0, y: 0, mudou: false, remover: false });
+    let locais = [];
+    try { locais = (await App.Agenda.carregarListas()).locais.map(l => l.nome); } catch (e) { locais = []; }
+    const v = p || { ativo: true, consenteInstagram: false, consenteWhatsapp: false };
+    const comNaLista = !v.comunidade || locais.indexOf(v.comunidade) !== -1;
+    const m = App.sheet({
+      titulo: p ? 'Editar dizimista' : 'Novo dizimista', classe: 'cheio',
+      corpo: html`<form id="form-aniv" data-form="aniv.salvar" novalidate>
+        <input type="hidden" name="id" value="${p ? p.id : ''}">
+        <div class="recorte"><canvas id="rec-canvas" width="480" height="480" aria-label="Foto: arraste para ajustar"></canvas></div>
+        <div class="foto-acoes">
+          <button type="button" class="btn btn-claro btn-p" data-acao="aniv.escolherFoto"><i class="fa-solid fa-camera"></i> ${p && p.temFoto ? 'Trocar foto' : 'Escolher foto'}</button>
+          <button type="button" class="btn btn-claro btn-p" data-acao="aniv.removerFoto" aria-label="Remover foto"><i class="fa-solid fa-trash"></i></button>
+        </div>
+        <input type="file" id="an-arquivo" accept="image/*" hidden data-muda="aniv.arquivo">
+        <div class="campo" style="max-width:260px;margin:0 auto 16px"><label for="rec-zoom" class="centro">Zoom — arraste a foto para centralizar o rosto</label>
+          <input type="range" id="rec-zoom" min="1" max="3" step="0.01" value="1" data-muda="aniv.zoom" data-atraso="1" disabled style="width:100%;accent-color:var(--marrom)"></div>
+
+        <div class="campo"><label for="an-nome">Nome completo</label><input class="entrada" id="an-nome" name="nome" required maxlength="100" autocomplete="off" value="${v.nome || ''}"></div>
+        <div class="campo"><label for="an-nc">Como quer ser chamado(a) no cartão <span class="mudo">(opcional)</span></label>
+          <input class="entrada" id="an-nc" name="nomeCartao" maxlength="40" placeholder="Ex.: Dona Maria, Seu João" value="${v.nomeCartao || ''}">
+          <div class="ajuda">Se ficar em branco, usamos o primeiro e o último nome.</div></div>
+        <div class="linha3">
+          <div class="campo"><label for="an-dia">Dia</label><select class="entrada" id="an-dia" name="dia" required><option value="">--</option>
+            ${Array.from({ length: 31 }, (_, i) => html`<option value="${i + 1}" ${Number(v.dia) === i + 1 ? 'selected' : ''}>${i + 1}</option>`)}</select></div>
+          <div class="campo"><label for="an-mes">Mês</label><select class="entrada" id="an-mes" name="mes" required><option value="">--</option>
+            ${MESES_T.map((n, i) => html`<option value="${i + 1}" ${Number(v.mes) === i + 1 ? 'selected' : ''}>${n.slice(0, 3)}</option>`)}</select></div>
+          <div class="campo"><label for="an-ano">Ano <span class="mudo">(opc.)</span></label><input class="entrada" id="an-ano" name="ano" inputmode="numeric" maxlength="4" pattern="[0-9]*" value="${v.ano || ''}"></div>
+        </div>
+        <div class="campo"><label for="an-wa">WhatsApp</label><input class="entrada" id="an-wa" name="whatsapp" type="tel" inputmode="tel" placeholder="(69) 99999-9999" data-muda="aniv.tel" data-atraso="1" value="${Fmt.telefone(v.whatsapp)}"></div>
+        <div class="campo"><label for="an-com">Comunidade</label>
+          <select class="entrada" id="an-com" name="comSel" data-muda="aniv.comunidade"><option value="">Selecione...</option>
+            ${locais.map(l => html`<option value="${l}" ${v.comunidade === l ? 'selected' : ''}>${l}</option>`)}
+            <option value="__outro" ${!comNaLista ? 'selected' : ''}>✏️ Outra (digitar)</option></select>
+          <input class="entrada" id="an-com-outro" name="comOutro" maxlength="100" placeholder="Nome da comunidade" style="margin-top:8px" ${comNaLista ? raw('hidden') : ''} value="${!comNaLista ? v.comunidade : ''}"></div>
+
+        <div class="rotulo" style="margin-top:6px">Autorizações (LGPD)</div>
+        <label class="check"><input type="checkbox" name="consenteInstagram" ${v.consenteInstagram ? 'checked' : ''}>
+          <div><b><i class="fa-brands fa-instagram"></i> Publicar homenagem no Instagram</b><small>A pessoa autorizou que seu nome e foto apareçam nos stories da paróquia no dia do aniversário.</small></div></label>
+        <label class="check"><input type="checkbox" name="consenteWhatsapp" ${v.consenteWhatsapp ? 'checked' : ''}>
+          <div><b><i class="fa-brands fa-whatsapp"></i> Receber homenagem no WhatsApp</b><small>A pessoa autorizou receber a mensagem de aniversário da paróquia neste número.</small></div></label>
+        ${p ? html`<div class="interruptor"><div><b>Cadastro ativo</b><small>Inativos não recebem homenagens</small></div>
+          <label class="sw"><input type="checkbox" name="ativo" ${v.ativo ? 'checked' : ''}><span></span></label></div>` : ''}
+        <div class="campo" style="margin-top:12px"><label for="an-obs">Observações <span class="mudo">(opcional)</span></label><textarea class="entrada" id="an-obs" name="observacoes" maxlength="500">${v.observacoes || ''}</textarea></div>
+      </form>`,
+      rodape: html`<button class="btn btn-claro" data-fechar type="button">Cancelar</button>
+        <button class="btn btn-primario" type="submit" form="form-aniv"><i class="fa-solid fa-check"></i> Salvar</button>`
+    });
+    rLigar();
+    rDesenhar();
+    if (p && p.foto) rCarregar(p.foto, false);
+    return m;
+  }
+
+  App.forms({
+    'aniv.salvar': async d => {
+      if (!(d.nome || '').trim()) throw new Error('Informe o nome completo.');
+      if (!d.dia || !d.mes) throw new Error('Informe o dia e o mês do aniversário.');
+      const comunidade = d.comSel === '__outro' ? (d.comOutro || '').trim() : d.comSel;
+      const payload = {
+        id: d.id, nome: d.nome, nomeCartao: d.nomeCartao, dia: Number(d.dia), mes: Number(d.mes), ano: d.ano ? Number(d.ano) : '',
+        whatsapp: d.whatsapp, comunidade, consenteInstagram: !!d.consenteInstagram, consenteWhatsapp: !!d.consenteWhatsapp,
+        ativo: d.id ? !!d.ativo : true, observacoes: d.observacoes
+      };
+      if (payload.consenteWhatsapp && String(d.whatsapp || '').replace(/\D/g, '').length < 10) throw new Error('Informe o WhatsApp com DDD.');
+      if (R.img && R.mudou) {
+        payload.foto = rExportar(640, true, 'image/png');
+        payload.fotoMini = rExportar(128, false, 'image/jpeg', 0.72);
+      } else if (R.remover) payload.removerFoto = true;
+      const r = await api('aniv.salvar', payload);
+      App.fecharModais();
+      toast(r.mensagem);
+      desenharAba();
+    }
+  });
+})();
+</script>

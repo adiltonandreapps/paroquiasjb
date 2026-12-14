@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#381F00">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <?!= include('Css'); ?>
+</head>
+<body>
+  <!-- Abertura -->
+  <div id="splash" class="splash" role="status" aria-live="polite">
+    <img id="splash-logo" alt="">
+    <div class="nome" id="splash-nome"></div>
+    <div class="giro"></div>
+  </div>
+
+  <!-- Login / troca de senha (preenchido via JS) -->
+  <div id="tela-login" hidden></div>
+
+  <!-- App -->
+  <div id="tela-app" hidden>
+    <header class="topo" id="topo">
+      <button class="btn-topo voltar" data-acao="app.voltar" aria-label="Voltar"><i class="fa-solid fa-arrow-left"></i></button>
+      <img id="topo-logo" alt="">
+      <div class="t"><b id="topo-titulo"></b><small id="topo-sub"></small></div>
+      <button class="avatar-topo" id="topo-avatar" data-acao="app.ir" data-id="mais" aria-label="Minha conta"></button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+    <nav class="nav-inferior" id="nav" aria-label="Navegação principal"></nav>
+  </div>
+
+  <div id="modais"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script>window.BOOT = <?!= boot ?>;</script>
+  <?!= include('Js_Core'); ?>
+  <?!= include('Js_Inicio'); ?>
+  <?!= include('Js_Agenda'); ?>
+  <?!= include('Js_Aniversariantes'); ?>
+  <?!= include('Js_Admin'); ?>
+  <script>App.iniciar();</script>
+</body>
+</html>

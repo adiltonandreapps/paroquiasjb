@@ -1,0 +1,159 @@
+<script>
+/* ==========================================================================
+   INÍCIO (painel com módulos) · MAIS (menu) · MINHA CONTA
+   ========================================================================== */
+(() => {
+  const { html, render, Fmt, api, toast, erro, url, $, pode } = App;
+
+  /**
+   * Catálogo de módulos exibidos na tela inicial.
+   * Para um novo módulo, acrescente aqui (e registre-o com App.modulo).
+   */
+  const TILES = [
+    { id: 'agenda', nome: 'Agenda', desc: 'Missas, celebrações e eventos', icone: 'fa-calendar-days', cor: '#381F00', perm: 'agenda.ver' },
+    { id: 'aniversariantes', nome: 'Aniversariantes', desc: 'Dizimistas e homenagens', icone: 'fa-cake-candles', cor: '#C4A45F', perm: 'aniversariantes.ver' },
+    { id: 'usuarios', nome: 'Usuários', desc: 'Acessos e permissões', icone: 'fa-users-gear', cor: '#4F6D8F', perm: 'usuarios.gerenciar' },
+    { id: 'configuracoes', nome: 'Configurações', desc: 'Paróquia e integrações', icone: 'fa-sliders', cor: '#6B8E5A', perm: 'config.gerenciar' }
+  ];
+  const EM_BREVE = [
+    { nome: 'Avisos', icone: 'fa-bullhorn' },
+    { nome: 'Pastorais', icone: 'fa-hands-praying' }
+  ];
+
+  let pendentes = 0;
+
+  App.modulo({
+    id: 'inicio', titulo: '', rotuloNav: 'Início', icone: 'fa-house', nav: true, ordemNav: 1,
+    async render(view) {
+      const u = App.usuario;
+      const tiles = TILES.filter(t => pode(t.perm));
+      render(view, html`
+        <div class="cartao boas-vindas">
+          <h1>${Fmt.saudacao()}, ${Fmt.primeiroNome(u.nome)}!</h1>
+          <p>${Fmt.extenso(Fmt.hoje())}</p>
+        </div>
+        <div id="ini-resumo">${App.esqueleto(2)}</div>
+        <div class="secao"><h2>Módulos</h2></div>
+        <div class="tiles">
+          ${tiles.map(t => html`<button class="tile" data-acao="app.ir" data-id="${t.id}">
+            <span class="ic" style="background:${t.cor}"><i class="fa-solid ${t.icone}"></i></span>
+            <span><b>${t.nome}</b><small>${t.desc}</small></span></button>`)}
+          ${EM_BREVE.map(t => html`<div class="tile breve" aria-disabled="true">
+            <span class="ic" style="background:#B9AC95"><i class="fa-solid ${t.icone}"></i></span>
+            <span><b>${t.nome}</b><small>Em breve</small></span></div>`)}
+        </div>
+        <div class="rodape-app">${App.config.nome} · desenvolvido por ${App.E.autor}</div>`);
+      try {
+        const r = await api('inicio.resumo');
+        pendentes = r.pendentes || 0;
+        App.desenharNav();
+        desenharResumo(r);
+      } catch (e) { render($('#ini-resumo'), ''); erro(e); }
+    }
+  });
+
+  function desenharResumo(r) {
+    const partes = [];
+    if (r.pendentes) {
+      partes.push(html`<button class="item" style="margin-top:12px;border-color:var(--ouro)" data-acao="app.ir" data-id="usuarios">
+        <div class="avatar" style="background:var(--alerta-bg);color:var(--alerta)"><i class="fa-solid fa-user-clock"></i></div>
+        <div class="corpo"><b>${r.pendentes} pedido(s) de acesso</b><span>Toque para aprovar ou recusar</span></div><i class="fa-solid fa-chevron-right seta"></i></button>`);
+    }
+    if (r.aniversariantes) {
+      const a = r.aniversariantes;
+      partes.push(html`<div class="secao"><h2><i class="fa-solid fa-cake-candles" style="color:var(--ouro)"></i> Aniversariantes de hoje</h2>
+        <button class="link" data-acao="app.ir" data-id="aniversariantes">Ver</button></div>
+        <button class="item" data-acao="app.ir" data-id="aniversariantes">
+          ${a.total ? html`<div class="avatares">${a.pessoas.slice(0, 4).map(p => html`<div class="avatar">${url(p.mini) ? html`<img src="${url(p.mini)}" alt="">` : Fmt.iniciais(p.nome)}</div>`)}</div>
+            <div class="corpo"><b>${a.total === 1 ? a.pessoas[0].nome : a.total + ' dizimistas'}</b><span>${a.total === 1 ? 'faz aniversário hoje' : 'fazem aniversário hoje'}</span></div>`
+          : html`<div class="avatar"><i class="fa-solid fa-cake-candles"></i></div><div class="corpo"><b>Nenhum aniversariante hoje</b><span>Veja os do mês</span></div>`}
+          <i class="fa-solid fa-chevron-right seta"></i></button>`);
+    }
+    if (r.proximos) {
+      App.Agenda.registrar(r.proximos);
+      partes.push(html`<div class="secao"><h2><i class="fa-solid fa-calendar-days" style="color:var(--ouro)"></i> Próximos na agenda</h2>
+        <button class="link" data-acao="app.ir" data-id="agenda">Ver tudo</button></div>
+        ${r.proximos.length ? html`<div class="lista">${r.proximos.map(ev => App.Agenda.cartaoEvento(ev, ev.data, true))}</div>`
+          : html`<div class="cartao pad mudo pequeno">Nenhum evento futuro cadastrado.</div>`}`);
+    }
+    render($('#ini-resumo'), html`${partes}`);
+  }
+
+  // ---------------------------------------------------------------- MAIS
+  App.modulo({
+    id: 'mais', titulo: 'Mais', icone: 'fa-bars', nav: true, rotuloNav: 'Mais', ordemNav: 9,
+    bolinha: () => pendentes || 0,
+    render(view) {
+      const u = App.usuario;
+      const item = (id, icone, nome, perm) => pode(perm) ? html`<button class="menu-item" data-acao="app.ir" data-id="${id}">
+        <span class="ic"><i class="fa-solid ${icone}"></i></span><b>${nome}</b><i class="fa-solid fa-chevron-right seta mudo"></i></button>` : '';
+      const admin = [
+        item('usuarios', 'fa-users-gear', 'Usuários' + (pendentes ? ` (${pendentes} pendente${pendentes > 1 ? 's' : ''})` : ''), 'usuarios.gerenciar'),
+        item('perfis', 'fa-user-shield', 'Perfis e permissões', 'usuarios.gerenciar'),
+        item('configuracoes', 'fa-church', 'Dados da paróquia', 'config.gerenciar'),
+        item('cadastros', 'fa-list', 'Locais, celebrantes e categorias', 'agenda.cadastros'),
+        item('integracoes', 'fa-plug', 'Instagram, WhatsApp e automação', 'config.gerenciar'),
+        item('atividades', 'fa-clock-rotate-left', 'Registro de atividades', 'log.ver')
+      ].filter(Boolean);
+      render(view, html`
+        <div class="cartao pad" style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
+          <div class="avatar g">${Fmt.iniciais(u.nome)}</div>
+          <div style="min-width:0"><b style="color:var(--marrom);font-size:1.05rem">${u.nome}</b>
+            <div class="mudo pequeno">${u.email}</div><span class="badge b-ouro" style="margin-top:4px">${u.perfil}</span></div>
+        </div>
+        <div class="menu-grupo">${item('conta', 'fa-key', 'Minha conta e senha')}</div>
+        ${admin.length ? html`<div class="rotulo" style="margin:0 4px 8px">Administração</div><div class="menu-grupo">${admin}</div>` : ''}
+        <div class="menu-grupo"><button class="menu-item perigo" data-acao="app.sair"><span class="ic"><i class="fa-solid fa-right-from-bracket"></i></span><b>Sair</b></button></div>
+        <div class="rodape-app">${App.config.nome} · ${App.config.cidade}<br>v${App.E.versao} · desenvolvido por ${App.E.autor}</div>`);
+    }
+  });
+
+  // ---------------------------------------------------------------- MINHA CONTA
+  App.modulo({
+    id: 'conta', titulo: 'Minha conta', pai: 'mais',
+    render(view) {
+      const u = App.usuario;
+      const s = (n, r, a) => html`<div class="campo"><label for="c-${n}">${r}</label><div class="senha-wrap">
+        <input class="entrada" type="password" id="c-${n}" name="${n}" autocomplete="${a}" required>
+        <button type="button" class="ver" data-acao="senha.ver" aria-label="Mostrar senha"><i class="fa-regular fa-eye"></i></button></div></div>`;
+      render(view, html`
+        <div class="cartao pad">
+          <div class="det-linha"><i class="fa-solid fa-user"></i><div><small>Nome</small>${u.nome}</div></div>
+          <div class="det-linha"><i class="fa-solid fa-envelope"></i><div><small>E-mail</small>${u.email}</div></div>
+          <div class="det-linha"><i class="fa-solid fa-user-shield"></i><div><small>Perfil</small>${u.perfil}</div></div>
+        </div>
+        <div class="secao"><h2>Trocar senha</h2></div>
+        <form class="cartao pad" data-form="conta.senha">
+          ${s('atual', 'Senha atual', 'current-password')}
+          ${s('nova', 'Nova senha', 'new-password')}
+          ${s('confirma', 'Repita a nova senha', 'new-password')}
+          <p class="pequeno mudo" style="margin-top:-6px">Mínimo de 8 caracteres, com letras e números. Ao trocar, os outros aparelhos serão desconectados.</p>
+          <button class="btn btn-primario btn-bloco" type="submit">Salvar nova senha</button>
+        </form>
+        <div class="secao"><h2>Segurança</h2></div>
+        <div class="cartao pad"><p class="pequeno mudo" style="margin-top:0">Perdeu o celular ou entrou em um aparelho de outra pessoa? Desconecte todas as sessões.</p>
+          <button class="btn btn-perigo btn-bloco" data-acao="conta.sairTodos"><i class="fa-solid fa-power-off"></i> Sair de todos os aparelhos</button></div>`);
+    }
+  });
+
+  App.forms({
+    'conta.senha': async (d, form) => {
+      if (d.nova !== d.confirma) throw new Error('As senhas novas não conferem.');
+      const r = await api('conta.trocarSenha', { atual: d.atual, nova: d.nova });
+      App.salvarToken(r.token, App.Arm.get('sjb.lembrar') === '1');
+      form.reset();
+      toast('Senha alterada!');
+    }
+  });
+
+  App.acoes({
+    'conta.sairTodos': async () => {
+      if (!await App.confirmar('Sair de todos os aparelhos?', 'Inclusive deste. Você precisará entrar novamente.', 'Sair de todos', true)) return;
+      await api('conta.sairTodos');
+      App.sair();
+    }
+  });
+
+  App.Inicio = { setPendentes(n) { pendentes = n; App.desenharNav(); } };
+})();
+</script>
