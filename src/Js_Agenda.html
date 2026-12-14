@@ -301,7 +301,7 @@
           </select></div>
         <div class="campo" data-modelos="CELEBRACAO EVENTO"><label for="ag-tit" id="ag-tit-rot">Título</label>
           <input class="entrada" id="ag-tit" name="titulo" maxlength="120" value="${v.titulo || ''}" list="ag-sug" autocomplete="off">
-          <datalist id="ag-sug">${SUGESTOES.map(s => html`<option value="${s}">`)}</datalist></div>
+          <datalist id="ag-sug">${SUGESTOES.map(s => html`<option value="${s}"></option>`)}</datalist></div>
         <div class="linha2">
           <div class="campo"><label for="ag-data" id="ag-data-rot">Data</label><input class="entrada" type="date" id="ag-data" name="data" required value="${v.data || ''}"></div>
           <div class="campo" data-modelos="CELEBRACAO EVENTO"><label for="ag-hora">Horário</label><input class="entrada" type="time" id="ag-hora" name="hora" value="${v.hora || ''}"></div>

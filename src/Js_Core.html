@@ -122,20 +122,38 @@ const App = (() => {
 
   // ------------------------------------------------------------ modais
   function sheet(o) {
+    // Monta a estrutura com DOM (não com uma string única): o conteúdo do corpo
+    // e do rodapé fica sempre preso dentro da janela, em qualquer navegador.
     const fundo = document.createElement('div');
     fundo.className = 'fundo-modal';
-    render(fundo, html`<div class="sheet ${o.classe || ''}" role="dialog" aria-modal="true" aria-label="${o.titulo}">
-      <div class="sheet-cab"><h2>${o.titulo}</h2>
-        <button class="btn-topo" style="background:var(--areia);color:var(--marrom)" data-fechar aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div>
-      <div class="sheet-corpo">${o.corpo || ''}</div>
-      ${o.rodape ? html`<div class="sheet-rodape">${o.rodape}</div>` : ''}
-    </div>`);
+    const caixa = document.createElement('div');
+    caixa.className = 'sheet ' + (o.classe || '');
+    caixa.setAttribute('role', 'dialog');
+    caixa.setAttribute('aria-modal', 'true');
+    caixa.setAttribute('aria-label', String(o.titulo || ''));
+    const cab = document.createElement('div');
+    cab.className = 'sheet-cab';
+    render(cab, html`<h2>${o.titulo}</h2>
+        <button class="btn-topo" style="background:var(--areia);color:var(--marrom)" data-fechar aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>`);
+    const corpo = document.createElement('div');
+    corpo.className = 'sheet-corpo';
+    render(corpo, o.corpo || '');
+    caixa.appendChild(cab);
+    caixa.appendChild(corpo);
+    let rod = null;
+    if (o.rodape) {
+      rod = document.createElement('div');
+      rod.className = 'sheet-rodape';
+      render(rod, o.rodape);
+      caixa.appendChild(rod);
+    }
+    fundo.appendChild(caixa);
     $('#modais').appendChild(fundo);
     document.body.style.overflow = 'hidden';
     const m = {
       el: fundo,
-      corpo: $('.sheet-corpo', fundo),
-      rodape: $('.sheet-rodape', fundo),
+      corpo: corpo,
+      rodape: rod,
       fechar() {
         if (!fundo.isConnected) return;
         fundo.remove();
