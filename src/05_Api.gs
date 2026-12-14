@@ -18,7 +18,7 @@ function doGet(e) {
   return t.evaluate()
     .setTitle(Config.valor('NOME_PAROQUIA', 'App Paróquia'))
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // exibido em app.paroquiasjb.org.br (ver Guarda.html)
 }
 
 /** Endereço público do app (/exec). */
@@ -35,7 +35,7 @@ function paginaManual_() {
   return t.evaluate()
     .setTitle('Manual do App — ' + Config.valor('NOME_PAROQUIA', 'Paróquia'))
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); // exibido em app.paroquiasjb.org.br (ver Guarda.html)
 }
 
 function include(nome) {

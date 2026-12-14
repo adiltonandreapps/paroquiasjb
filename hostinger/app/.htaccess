@@ -1,0 +1,26 @@
+# App Paróquia SJB — subdomínio app.paroquiasjb.org.br
+# Desenvolvido por Adilton Andre
+
+RewriteEngine On
+
+# Sempre HTTPS
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# /manual (e qualquer outro caminho) abre o index.html, que monta o app
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.html [L]
+
+# Tipos e cache
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "DENY"
+  <FilesMatch "\.(html|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(png)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>App Paróquia São João Batista</title>
+  <meta name="description" content="App da Paróquia São João Batista — Presidente Médici/RO. Desenvolvido por Adilton Andre.">
+  <meta name="author" content="Adilton Andre">
+  <meta name="theme-color" content="#381F00">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Paróquia SJB">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <style>
+    html,body{margin:0;padding:0;height:100%;background:#381F00;overflow:hidden}
+    iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#381F00}
+    .carregando{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#F3F0E8;font-family:Georgia,serif;transition:opacity .4s}
+    .carregando img{width:84px;height:84px;border-radius:50%;border:3px solid #C4A45F;background:#fff}
+    .giro{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#C4A45F;animation:g .8s linear infinite}
+    @keyframes g{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div class="carregando" id="carregando">
+    <img src="/icon-192.png" alt="">
+    <div>Paróquia São João Batista</div>
+    <div class="giro"></div>
+  </div>
+  <iframe id="app" title="App Paróquia São João Batista"
+          allow="clipboard-write; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <script>
+    // Endereço do App da Web publicado no Google Apps Script (termina em /exec).
+    // Se um dia criar uma NOVA implantação, troque o endereço aqui.
+    var APP_URL = 'https://script.google.com/macros/s/AKfycbzpIJKA90bjLUK0rw09MW82Mlt8gPTwStlzVisInvxJ7-IYumBy8IfU-_iBTtC77jPAEQ/exec';
+
+    // app.paroquiasjb.org.br/manual  ->  abre o manual ilustrado
+    var params = new URLSearchParams(location.search);
+    if (/^\/manual\/?$/i.test(location.pathname)) params.set('pagina', 'manual');
+    var qs = params.toString();
+    var frame = document.getElementById('app');
+    frame.addEventListener('load', function () {
+      var c = document.getElementById('carregando');
+      c.style.opacity = '0';
+      setTimeout(function () { c.remove(); }, 450);
+    });
+    frame.src = APP_URL + (qs ? '?' + qs : '');
+  </script>
+  <!-- App Paróquia SJB · Desenvolvido por Adilton Andre · adiltonandre@gmail.com -->
+</body>
+</html>

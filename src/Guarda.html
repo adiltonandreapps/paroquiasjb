@@ -1,0 +1,27 @@
+<script>
+/* ==========================================================================
+   Proteção contra "clickjacking": o app só pode ser exibido dentro do
+   próprio Google ou do subdomínio oficial da paróquia.
+   Para liberar outro endereço, acrescente-o na lista abaixo.
+   ========================================================================== */
+(function () {
+  var PERMITIDOS = [
+    /^https:\/\/script\.google\.com$/,
+    /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/,
+    /^https:\/\/app\.paroquiasjb\.org\.br$/
+  ];
+  try {
+    var a = window.location.ancestorOrigins;
+    if (!a) return; // navegador sem suporte (ex.: Firefox): segue normalmente
+    for (var i = 0; i < a.length; i++) {
+      var ok = PERMITIDOS.some(function (r) { return r.test(a[i]); });
+      if (!ok) {
+        document.write('<p style="font-family:sans-serif;padding:24px">Este app só pode ser aberto pelo endereço oficial da paróquia.</p>');
+        document.close();
+        window.stop && window.stop();
+        throw new Error('Origem não permitida: ' + a[i]);
+      }
+    }
+  } catch (e) { if (/Origem não permitida/.test(e.message)) throw e; }
+})();
+</script>
