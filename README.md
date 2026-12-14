@@ -65,6 +65,8 @@ src/
   Js_Agenda.html         tela da agenda
   Js_Aniversariantes.html tela dos aniversariantes
   Js_Admin.html          usuários, perfis, configurações, integrações, atividades
+  Manual.html            manual ilustrado (?pagina=manual), com créditos
+  ManualImg1-3.html      telas do app usadas no manual
 docs/
   INSTALACAO.md          instalação, publicação e migração dos dados
   INTEGRACOES.md         Instagram e WhatsApp (Meta) passo a passo
@@ -79,6 +81,10 @@ scripts/
 2. **Interface:** crie `Js_MeuModulo.html` com `App.modulo({ id, titulo, icone, perm, render })` e inclua o arquivo no `Index.html`.
 3. **Tela inicial:** acrescente o módulo em `TILES` (`Js_Inicio.html`).
 4. Rode `instalar()` de novo: ele só cria as abas que faltam.
+
+## Manual de uso
+
+O manual ilustrado fica dentro do próprio app: **Mais → Manual de uso**, ou o link do app com `?pagina=manual` no final, que não exige login. Ele foi montado em `src/Manual.html`, com as telas em `src/ManualImg1-3.html`.
 
 ## Instalação
 

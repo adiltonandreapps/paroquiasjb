@@ -41,7 +41,7 @@
             <span><b>${t.nome}</b><small>Em breve</small></span></div>`)}
         </div>
         <div id="ini-resumo"></div>
-        <div class="rodape-app">${App.config.nome} · desenvolvido por ${App.E.autor}</div>`);
+        <div class="rodape-app"><button class="link" data-acao="app.manual"><i class="fa-solid fa-book-open"></i> Manual de uso</button><br>${App.config.nome} · desenvolvido por ${App.E.autor}</div>`);
       try {
         const r = await api('inicio.resumo');
         pendentes = r.pendentes || 0;
@@ -93,7 +93,8 @@
           <div style="min-width:0"><b style="color:var(--marrom);font-size:1.05rem">${u.nome}</b>
             <div class="mudo pequeno">${u.email}</div><span class="badge b-ouro" style="margin-top:4px">${u.perfil}</span></div>
         </div>
-        <div class="menu-grupo">${item('conta', 'fa-key', 'Minha conta e senha')}</div>
+        <div class="menu-grupo">${item('conta', 'fa-key', 'Minha conta e senha')}
+          <button class="menu-item" data-acao="app.manual"><span class="ic"><i class="fa-solid fa-book-open"></i></span><b>Manual de uso</b><i class="fa-solid fa-arrow-up-right-from-square seta mudo"></i></button></div>
         ${admin.length ? html`<div class="rotulo" style="margin:0 4px 8px">Administração</div><div class="menu-grupo">${admin}</div>` : ''}
         <div class="menu-grupo"><button class="menu-item perigo" data-acao="app.sair"><span class="ic"><i class="fa-solid fa-right-from-bracket"></i></span><b>Sair</b></button></div>
         <div class="rodape-app">${App.config.nome} · ${App.config.cidade}<br>v${App.E.versao} · desenvolvido por ${App.E.autor}</div>`);

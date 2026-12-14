@@ -1,5 +1,7 @@
 # Manual de uso — App Paróquia SJB
 
+> **Versão ilustrada (com as telas do app):** abra o app e toque em **Mais → Manual de uso**, ou acesse o endereço do app com `?pagina=manual` no final (ex.: `https://script.google.com/macros/s/.../exec?pagina=manual`). Esse endereço não pede login e pode ser enviado para as equipes. Para PDF, use o botão "Imprimir / salvar PDF" no topo do manual.
+
 Este manual é para as equipes da paróquia (secretaria, pastorais, colaboradores). O app foi pensado para o celular, mas também funciona no computador.
 
 ## Entrar

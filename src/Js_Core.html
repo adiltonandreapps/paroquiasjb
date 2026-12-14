@@ -8,7 +8,7 @@
 const App = (() => {
   const BOOT = window.BOOT || {};
   const E = {
-    token: null, usuario: null, config: BOOT.config || {}, versao: BOOT.versao || '', autor: BOOT.autor || '',
+    token: null, usuario: null, config: BOOT.config || {}, versao: BOOT.versao || '', autor: BOOT.autor || '', urlApp: BOOT.urlApp || '',
     modulos: {}, ordem: [], atual: null, params: {}, acoes: {}, forms: {}, mudancas: {}, modais: [], extras: {}
   };
 
@@ -345,6 +345,11 @@ const App = (() => {
       if (temHistorico()) history.length > 1 ? history.back() : ir(m && m.pai || 'inicio');
       else ir(m && m.pai || 'inicio');
     },
+    'app.manual': () => {
+      const u = E.urlApp ? E.urlApp + '?pagina=manual' : '';
+      if (!u) return toast('Endereço do manual indisponível.', 'alerta');
+      window.open(u, '_blank', 'noopener');
+    },
     'app.sair': async () => { if (await confirmar('Sair do app?', 'Você precisará entrar de novo com e-mail e senha.', 'Sair')) sair(); },
     'senha.ver': (d, el) => {
       const inp = el.parentElement.querySelector('input');
@@ -413,7 +418,7 @@ const App = (() => {
         <h1>${c.nome || 'Paróquia'}</h1><p>${c.cidade || ''}</p>
       </div>
       <div class="login-cartao">${conteudo}
-        <div class="login-rodape">Desenvolvido por ${E.autor || 'Adilton Andre'} · v${E.versao}</div>
+        <div class="login-rodape"><button type="button" class="link" data-acao="app.manual"><i class="fa-solid fa-book-open"></i> Manual de uso</button><br>Desenvolvido por ${E.autor || 'Adilton Andre'} · v${E.versao}</div>
       </div></div>`);
   }
 

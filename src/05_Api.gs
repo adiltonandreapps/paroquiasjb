@@ -10,12 +10,31 @@
  * ============================================================================
  */
 
-function doGet() {
+function doGet(e) {
+  const pagina = e && e.parameter ? String(e.parameter.pagina || '') : '';
+  if (pagina === 'manual') return paginaManual_();
   const t = HtmlService.createTemplateFromFile('Index');
-  t.boot = jsonSeguro_({ config: Config.publica(), versao: APP_INFO.VERSAO, autor: APP_INFO.AUTOR });
+  t.boot = jsonSeguro_({ config: Config.publica(), versao: APP_INFO.VERSAO, autor: APP_INFO.AUTOR, urlApp: urlApp_() });
   return t.evaluate()
     .setTitle(Config.valor('NOME_PAROQUIA', 'App Paróquia'))
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+/** Endereço público do app (/exec). */
+function urlApp_() {
+  try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+}
+
+/** Manual de uso ilustrado: ?pagina=manual (aberto, não exige login). */
+function paginaManual_() {
+  const t = HtmlService.createTemplateFromFile('Manual');
+  t.cfg = jsonSeguro_(Config.publica());
+  t.versao = APP_INFO.VERSAO;
+  t.urlApp = urlApp_();
+  return t.evaluate()
+    .setTitle('Manual do App — ' + Config.valor('NOME_PAROQUIA', 'Paróquia'))
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 

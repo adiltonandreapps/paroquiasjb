@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#381F00">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <style>
+    :root{--marrom:#381F00;--marrom-3:#5E3A12;--ouro:#C4A45F;--ouro-esc:#9C7E3C;--ouro-claro:#E9DCBC;--creme:#F3F0E8;--areia:#EAE1CD;--papel:#FFFDF8;--texto:#2A1905;--mudo:#7B6A57;--linha:#E7DECB;--info-bg:#E7EEF6;--info:#35577A;--alerta-bg:#FDF1DC;--alerta:#9A6200}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--creme);color:var(--texto);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+    h1,h2,h3{font-family:"Fraunces",Georgia,serif;color:var(--marrom);line-height:1.2;margin:0}
+    a{color:var(--marrom-3)}
+    .capa{background:radial-gradient(900px 420px at 50% -80px,var(--marrom-3),var(--marrom) 60%);color:var(--creme);text-align:center;padding:48px 20px 64px}
+    .capa img{width:96px;height:96px;border-radius:50%;border:3px solid var(--ouro);background:#fff;object-fit:contain;margin:0 auto 16px;display:block}
+    .capa h1{color:var(--creme);font-size:2rem}
+    .capa p{color:var(--ouro-claro);margin:8px auto 0;max-width:560px}
+    .capa .selo{display:inline-block;margin-top:14px;padding:4px 12px;border:1px solid rgba(196,164,95,.5);border-radius:999px;color:var(--ouro);font-size:.8rem;letter-spacing:.04em}
+    .acoes-capa{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:12px;font-weight:700;font-size:.92rem;text-decoration:none;border:0;cursor:pointer}
+    .btn-ouro{background:var(--ouro);color:var(--marrom)} .btn-claro{background:rgba(255,255,255,.1);color:var(--creme);border:1px solid rgba(255,255,255,.25)}
+    .conteudo{max-width:1040px;margin:-36px auto 0;padding:0 16px 40px}
+    .indice{background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(56,31,0,.08)}
+    .indice h2{font-size:1.15rem;margin-bottom:12px}
+    .indice ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+    .indice a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#FBF6EA;text-decoration:none;color:var(--marrom);font-weight:600;font-size:.92rem}
+    .indice a i{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--marrom);color:var(--ouro);font-size:.85rem;flex:none}
+    section.cap{margin-top:40px}
+    .cap-cab{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+    .cap-cab .num{width:44px;height:44px;border-radius:14px;background:var(--marrom);color:var(--ouro);display:flex;align-items:center;justify-content:center;font-family:"Fraunces",serif;font-weight:700;font-size:1.2rem;flex:none}
+    .cap-cab h2{font-size:1.6rem}
+    .cap > p.intro{color:var(--mudo);margin:4px 0 18px 58px}
+    .passo{display:grid;grid-template-columns:1fr 300px;gap:28px;align-items:start;background:var(--papel);border:1px solid var(--linha);border-radius:18px;padding:22px;margin-bottom:16px}
+    .passo.inv{grid-template-columns:300px 1fr}
+    .passo.inv .fig{order:-1}
+    .passo h3{font-size:1.18rem;margin-bottom:8px}
+    .passo ol,.passo ul{padding-left:22px;margin:8px 0}
+    .passo li{margin-bottom:6px}
+    .fig{margin:0;text-align:center}
+    .celular{display:inline-block;padding:10px;border-radius:34px;background:#1d1208;box-shadow:0 14px 36px rgba(30,15,0,.28)}
+    .celular img{display:block;width:260px;height:auto;border-radius:24px}
+    .fig figcaption{font-size:.8rem;color:var(--mudo);margin-top:10px}
+    .dica,.atencao{display:flex;gap:10px;padding:12px 14px;border-radius:12px;font-size:.9rem;margin:12px 0}
+    .dica{background:var(--info-bg);color:var(--info)} .atencao{background:var(--alerta-bg);color:var(--alerta)}
+    .dica i,.atencao i{margin-top:4px}
+    kbd,.tecla{display:inline-block;background:var(--areia);color:var(--marrom);border-radius:6px;padding:0 7px;font-family:inherit;font-weight:700;font-size:.88em;white-space:nowrap}
+    .tabela-wrap{overflow-x:auto;border-radius:14px}
+    table{width:100%;min-width:0;word-break:break-word;border-collapse:collapse;background:var(--papel);border-radius:14px;overflow:hidden;border:1px solid var(--linha)}
+    th{background:var(--marrom);color:var(--creme);text-align:left;padding:10px 12px;font-size:.85rem}
+    td{padding:10px 12px;border-top:1px solid var(--linha);font-size:.92rem;vertical-align:top}
+    details{background:var(--papel);border:1px solid var(--linha);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+    summary{cursor:pointer;font-weight:700;color:var(--marrom)}
+    details p{margin:10px 0 0}
+    .creditos{margin-top:48px;background:var(--marrom);color:var(--creme);border-radius:22px;padding:28px;text-align:center}
+    .creditos h2{color:var(--creme);font-size:1.3rem}
+    .creditos .nome{font-family:"Fraunces",serif;font-size:1.6rem;color:var(--ouro);margin:6px 0}
+    .creditos a{color:var(--ouro-claro)}
+    .creditos .contatos{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+    .rodape{text-align:center;color:var(--mudo);font-size:.82rem;margin:20px 0 0}
+    .topo-fixo{position:fixed;right:16px;bottom:16px;width:48px;height:48px;border-radius:14px;background:var(--ouro);color:var(--marrom);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(56,31,0,.3);text-decoration:none;font-size:1.1rem}
+    @media(max-width:760px){
+      .passo,.passo.inv{grid-template-columns:1fr;padding:18px}
+      .passo.inv .fig{order:0}
+      .cap > p.intro{margin-left:0}
+      .celular img{width:240px}
+      .capa h1{font-size:1.6rem}
+      th,td{padding:8px;font-size:.84rem}
+      td b{word-break:normal;overflow-wrap:anywhere;font-size:.74rem}
+    }
+    html,body{overflow-x:hidden}
+    @media print{
+      body{background:#fff}
+      .acoes-capa,.topo-fixo{display:none}
+      .capa{padding:30px 20px}
+      .conteudo{margin-top:0}
+      .passo{break-inside:avoid;box-shadow:none}
+      section.cap{break-before:page}
+      .celular{box-shadow:none}
+    }
+  </style>
+  <title>Manual do App</title>
+</head>
+<body id="topo">
+
+<header class="capa">
+  <img id="m-logo" alt="Logo da paróquia">
+  <h1>Manual do App da Paróquia</h1>
+  <p id="m-nome">Paróquia São João Batista</p>
+  <p>Guia completo, passo a passo, para as equipes usarem a agenda, os aniversariantes dizimistas e a administração do app.</p>
+  <span class="selo">Versão <?= versao ?> · Desenvolvido por Adilton Andre</span>
+  <div class="acoes-capa">
+    <a class="btn btn-ouro" href="<?= urlApp ?>"><i class="fa-solid fa-mobile-screen"></i> Abrir o app</a>
+    <button class="btn btn-claro" onclick="window.print()"><i class="fa-solid fa-print"></i> Imprimir / salvar PDF</button>
+  </div>
+</header>
+
+<main class="conteudo">
+  <nav class="indice" aria-label="Índice">
+    <h2>O que você vai encontrar</h2>
+    <ol>
+      <li><a href="#acesso"><i class="fa-solid fa-right-to-bracket"></i> 1. Acessar o app</a></li>
+      <li><a href="#inicio"><i class="fa-solid fa-house"></i> 2. Tela inicial</a></li>
+      <li><a href="#agenda"><i class="fa-solid fa-calendar-days"></i> 3. Agenda</a></li>
+      <li><a href="#aniversariantes"><i class="fa-solid fa-cake-candles"></i> 4. Aniversariantes</a></li>
+      <li><a href="#admin"><i class="fa-solid fa-users-gear"></i> 5. Administração</a></li>
+      <li><a href="#perfis"><i class="fa-solid fa-user-shield"></i> 6. Perfis de acesso</a></li>
+      <li><a href="#duvidas"><i class="fa-solid fa-circle-question"></i> 7. Dúvidas frequentes</a></li>
+      <li><a href="#creditos"><i class="fa-solid fa-award"></i> Créditos</a></li>
+    </ol>
+  </nav>
+
+  <!-- ================================================================ 1 -->
+  <section class="cap" id="acesso">
+    <div class="cap-cab"><span class="num">1</span><h2>Acessar o app</h2></div>
+    <p class="intro">O app funciona no navegador do celular ou do computador. Não precisa instalar nada.</p>
+
+    <div class="passo">
+      <div>
+        <h3>Entrar com e-mail e senha</h3>
+        <ol>
+          <li>Abra o link do app enviado pela secretaria.</li>
+          <li>Digite seu <b>e-mail</b> e sua <b>senha</b>.</li>
+          <li>No seu celular pessoal, marque <b>“Manter conectado neste aparelho”</b> para não precisar digitar de novo por 30 dias.</li>
+          <li>Toque em <span class="tecla">Entrar</span>.</li>
+        </ol>
+        <div class="atencao"><i class="fa-solid fa-triangle-exclamation"></i><div>Não marque “Manter conectado” em celulares ou computadores de outras pessoas.</div></div>
+        <h3 style="margin-top:18px">Primeiro acesso</h3>
+        <p>Na primeira vez, o app pede para você criar sua senha pessoal: <b>mínimo de 8 caracteres, com letras e números</b>.</p>
+        <h3 style="margin-top:18px">Ainda não tem acesso?</h3>
+        <p>Toque em <b>“Não tem acesso? Solicitar cadastro”</b>, preencha nome, e-mail e uma senha e aguarde. Um administrador aprova o pedido e define o que você pode fazer.</p>
+        <div class="dica"><i class="fa-solid fa-lightbulb"></i><div><b>Dica:</b> no menu do navegador do celular, escolha <b>“Adicionar à tela inicial”</b>. O app ganha um ícone igual ao de um aplicativo.</div></div>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="01-login" alt="Tela de login"></div><figcaption>Tela de entrada</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- ================================================================ 2 -->
+  <section class="cap" id="inicio">
+    <div class="cap-cab"><span class="num">2</span><h2>Tela inicial</h2></div>
+    <p class="intro">Depois de entrar, você escolhe o que quer fazer. Cada pessoa vê só os módulos que o seu perfil permite.</p>
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="02-inicio" alt="Tela inicial"></div><figcaption>Botões dos módulos</figcaption></figure>
+      <div>
+        <h3>Botões dos módulos</h3>
+        <ul>
+          <li><b>Agenda</b>: missas, celebrações, eventos e férias do clero.</li>
+          <li><b>Aniversariantes</b>: dizimistas e homenagens de aniversário.</li>
+          <li><b>Usuários</b> e <b>Configurações</b>: só para administradores.</li>
+          <li><b>Avisos</b> e <b>Pastorais</b>: novos módulos que estão chegando.</li>
+        </ul>
+        <p>Logo abaixo aparecem avisos rápidos, como <b>pedidos de acesso</b> para aprovar e os <b>aniversariantes de hoje</b>.</p>
+        <h3 style="margin-top:18px">Barra de navegação</h3>
+        <p>Embaixo da tela (no computador, à esquerda) ficam os atalhos <b>Início</b>, <b>Agenda</b>, <b>Aniversários</b> e <b>Mais</b>. O número vermelho em “Mais” indica pedidos de acesso pendentes.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ 3 -->
+  <section class="cap" id="agenda">
+    <div class="cap-cab"><span class="num">3</span><h2>Agenda</h2></div>
+    <p class="intro">Toda a programação da paróquia num só lugar, organizada por dia.</p>
+
+    <div class="passo">
+      <div>
+        <h3>Consultar a agenda</h3>
+        <ul>
+          <li><b>Próximos</b>: tudo de hoje em diante, separado por dia (Hoje, Amanhã, Quarta-feira...).</li>
+          <li><b>Por mês</b>: use as setas <span class="tecla">‹</span> <span class="tecla">›</span> para trocar o mês.</li>
+          <li><b>Ano todo</b>: o ano inteiro, incluindo o que já passou.</li>
+          <li><b>Busca</b>: digite missa, local, nome do padre ou data.</li>
+          <li><b>Categorias</b> (botões coloridos): mostre só Celebrações, Eventos, Férias etc.</li>
+        </ul>
+        <p>Eventos de vários dias (como um acampamento) aparecem em cada dia, com a marcação <b>“Dia 1 de 3”</b>.</p>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="03-agenda" alt="Agenda"></div><figcaption>Agenda — próximos eventos</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="04-agenda-mes" alt="Agenda por mês"></div><figcaption>Agenda por mês</figcaption></figure>
+      <div>
+        <h3>Ver um mês inteiro</h3>
+        <p>Toque em <b>Por mês</b> e use as setas para avançar ou voltar. Os dias aparecem em ordem, com a cor de cada categoria na lateral do evento.</p>
+        <p>Domingos e dias de festa ficam fáceis de localizar pelo cabeçalho de cada dia.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Ver detalhes, enviar, editar e excluir</h3>
+        <p>Toque em um evento para abrir os detalhes. Ali você pode:</p>
+        <ul>
+          <li><span class="tecla"><i class="fa-brands fa-whatsapp"></i> Enviar</span>: abre o WhatsApp com o texto do evento pronto para mandar em grupos.</li>
+          <li><span class="tecla"><i class="fa-solid fa-pen"></i> Editar</span>: corrige qualquer informação.</li>
+          <li><span class="tecla"><i class="fa-solid fa-trash"></i></span>: exclui o evento (pede confirmação).</li>
+        </ul>
+        <div class="dica"><i class="fa-solid fa-circle-info"></i><div>Os botões Editar e Excluir só aparecem para quem tem permissão.</div></div>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="05-evento-detalhe" alt="Detalhes do evento"></div><figcaption>Detalhes do evento</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="06-novo-celebracao" alt="Nova celebração"></div><figcaption>Nova celebração</figcaption></figure>
+      <div>
+        <h3>Cadastrar uma celebração</h3>
+        <ol>
+          <li>Na Agenda, toque no botão dourado <span class="tecla">+</span>.</li>
+          <li>Em <b>Categoria</b>, deixe <b>Celebração</b>.</li>
+          <li>Preencha o <b>tipo</b> (Santa Missa, Batizado, Casamento...). Ao digitar, o app sugere opções.</li>
+          <li>Escolha <b>data</b>, <b>horário</b>, <b>local</b> e <b>celebrante</b>.</li>
+          <li>Em <b>Intenções e avisos</b>, escreva as intenções da missa, se houver.</li>
+          <li>Toque em <span class="tecla">Salvar</span>.</li>
+        </ol>
+        <div class="dica"><i class="fa-solid fa-lightbulb"></i><div><b>Ainda não sabe quem vai celebrar?</b> Deixe o campo em branco: o app grava <b>“A definir”</b>. O mesmo vale para o tipo e o local. Depois é só editar.</div></div>
+        <p>Local ou celebrante que não está na lista? Escolha <b>“Outro (digitar)”</b> e escreva o nome. Quem tem permissão pode marcar <b>“Salvar na lista”</b> para usar das próximas vezes.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Eventos de um ou vários dias</h3>
+        <p>Escolha uma categoria do tipo evento (Evento, Formação, Reunião, Acampamento...). O formulário passa a mostrar:</p>
+        <ul>
+          <li><b>Começa em</b> e <b>Termina em</b>, com horários de início e de término;</li>
+          <li><b>Palestrante / formador</b>;</li>
+          <li><b>Banner / cartaz</b>: toque em <span class="tecla"><i class="fa-solid fa-image"></i> Enviar imagem</span> e escolha a foto do celular ou do computador. O envio é direto e rápido.</li>
+          <li><b>Informações</b>: pauta, inscrições, material necessário.</li>
+        </ul>
+        <h3 style="margin-top:18px">Férias do clero</h3>
+        <p>Na categoria <b>Férias</b>, informe o religioso, o dia de saída e o dia de volta. O período aparece na agenda com o aviso “volta em...”.</p>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="07-novo-evento" alt="Novo evento"></div><figcaption>Evento com término e banner</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="08-repetir" alt="Repetir evento"></div><figcaption>Repetição semanal</figcaption></figure>
+      <div>
+        <h3>Repetir (missas fixas)</h3>
+        <p>Ao cadastrar um evento novo, use <b>Repetir</b> no fim do formulário:</p>
+        <ul>
+          <li><b>Toda semana</b>, <b>a cada 15 dias</b> ou <b>todo mês</b> (mesmo dia);</li>
+          <li>Em <b>Repetir até</b>, escolha a última data.</li>
+        </ul>
+        <p>O app cria todos os eventos de uma vez (até 60). Cada um pode ser editado separadamente depois, por exemplo para trocar o celebrante de um dia.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Imprimir ou salvar em PDF</h3>
+        <ol>
+          <li>Na Agenda, toque no ícone da <b>impressora</b> <i class="fa-solid fa-print"></i>, no alto.</li>
+          <li>Escolha o <b>período</b>: próximos 7 dias, este mês, próximo mês ou datas à sua escolha.</li>
+          <li>Se quiser, filtre um <b>local</b> (por exemplo, só a Matriz).</li>
+          <li>Toque em <span class="tecla">Gerar documento</span>.</li>
+        </ol>
+        <p>Abre uma folha timbrada com logo, a programação e o espaço para carimbo e assinatura do pároco. Para gerar o PDF, escolha <b>“Salvar como PDF”</b> na janela de impressão.</p>
+        <div class="atencao"><i class="fa-solid fa-triangle-exclamation"></i><div>Se nada abrir, o navegador bloqueou a nova aba. Permita pop-ups para este site.</div></div>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="09-imprimir" alt="Imprimir"></div><figcaption>Imprimir ou salvar em PDF</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- ================================================================ 4 -->
+  <section class="cap" id="aniversariantes">
+    <div class="cap-cab"><span class="num">4</span><h2>Aniversariantes dizimistas</h2></div>
+    <p class="intro">A pastoral cadastra os dizimistas e o app faz a homenagem no dia do aniversário: cartão nos stories do Instagram da paróquia e mensagem no WhatsApp da pessoa.</p>
+
+    <div class="passo">
+      <div>
+        <h3>Aniversariantes de hoje</h3>
+        <p>Na aba <b>Hoje</b> aparecem os aniversariantes do dia, com a situação de cada envio:</p>
+        <ul>
+          <li><b>Pendente</b>: ainda não foi enviado;</li>
+          <li><b>Enviado</b>: homenagem publicada/entregue;</li>
+          <li><b>Simulado</b>: o app está em modo teste (nada foi publicado);</li>
+          <li><b>Não autorizado</b>: a pessoa não autorizou aquele canal.</li>
+        </ul>
+        <p>Botões: <span class="tecla"><i class="fa-solid fa-image"></i> Cartão</span> mostra a arte que será enviada, <span class="tecla"><i class="fa-solid fa-paper-plane"></i> Enviar</span> envia na hora e <span class="tecla">···</span> abre o cadastro.</p>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="10-aniv-hoje" alt="Aniversariantes de hoje"></div><figcaption>Aniversariantes do dia</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="11-cadastro-dizimista" alt="Cadastro do dizimista"></div><figcaption>Foto e dados</figcaption></figure>
+      <div>
+        <h3>Cadastrar um dizimista</h3>
+        <ol>
+          <li>Toque no botão dourado <span class="tecla"><i class="fa-solid fa-user-plus"></i></span>.</li>
+          <li><b>Foto</b>: toque em <span class="tecla"><i class="fa-solid fa-camera"></i> Escolher foto</span>. Pode tirar na hora ou pegar da galeria.</li>
+          <li><b>Arraste</b> a foto com o dedo para centralizar o rosto e use o <b>zoom</b>.</li>
+          <li>Preencha o <b>nome completo</b> e, se quiser, <b>como a pessoa gosta de ser chamada</b> (ex.: “Dona Maria”). Esse é o nome que aparece no cartão.</li>
+          <li>Informe <b>dia e mês</b> do aniversário. O ano é opcional e nunca aparece no cartão.</li>
+          <li>Informe o <b>WhatsApp com DDD</b> e a <b>comunidade</b>.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Autorizações (LGPD)</h3>
+        <p>Marque cada opção <b>somente se a pessoa autorizou</b>:</p>
+        <ul>
+          <li><b>Publicar homenagem no Instagram</b>: nome e foto nos stories da paróquia;</li>
+          <li><b>Receber homenagem no WhatsApp</b>: mensagem com o cartão no número cadastrado.</li>
+        </ul>
+        <p>Sem autorização, nada é enviado por aquele canal. Para guardar a prova, use a ficha de dizimista ou anote em <b>Observações</b> como e quando a pessoa autorizou.</p>
+        <p>Para pausar as homenagens de alguém sem apagar o cadastro, desligue <b>“Cadastro ativo”</b>.</p>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="12-cadastro-autorizacoes" alt="Autorizações"></div><figcaption>Autorizações e cadastro ativo</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="13-enviar" alt="Enviar homenagem"></div><figcaption>Envio manual</figcaption></figure>
+      <div>
+        <h3>Como funciona a homenagem automática</h3>
+        <ol>
+          <li>Todo dia, no horário configurado (por exemplo, 8h), o app procura os aniversariantes.</li>
+          <li>Gera um <b>cartão</b> com foto, nome e mensagem, nas cores da paróquia.</li>
+          <li>Publica o cartão nos <b>stories do Instagram</b> da paróquia e envia no <b>WhatsApp</b> da pessoa, conforme as autorizações.</li>
+          <li>Quatro horas depois, tenta de novo o que tiver dado erro.</li>
+        </ol>
+        <p>O app <b>nunca envia duas vezes</b> no mesmo dia. Pelo botão <span class="tecla">Enviar</span> você também pode mandar na hora. Marque “Reenviar” só se precisar repetir.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Aniversariantes do mês e histórico</h3>
+        <ul>
+          <li><b>Mês</b>: todos os aniversariantes do mês, por dia. Use as setas para trocar o mês.</li>
+          <li><b>Todos</b>: busca por nome, comunidade ou telefone, com filtro de ativos e inativos.</li>
+        </ul>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="14-aniv-mes" alt="Aniversariantes do mês"></div><figcaption>Aniversariantes do mês</figcaption></figure>
+    </div>
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="15-envios" alt="Histórico de envios"></div><figcaption>Histórico de envios</figcaption></figure>
+      <div>
+        <h3>Histórico de envios</h3>
+        <p>A aba <b>Envios</b> mostra tudo que foi enviado, com data, canal (Instagram ou WhatsApp), origem (automático ou manual) e resultado.</p>
+        <p>O botão <span class="tecla"><i class="fa-solid fa-play"></i> Executar a rotina de hoje agora</span> roda a automação na hora, sem repetir quem já recebeu.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ 5 -->
+  <section class="cap" id="admin">
+    <div class="cap-cab"><span class="num">5</span><h2>Administração</h2></div>
+    <p class="intro">Fica no menu <b>Mais</b>. Cada item só aparece para quem tem permissão.</p>
+
+    <div class="passo">
+      <div>
+        <h3>Menu “Mais”</h3>
+        <ul>
+          <li><b>Minha conta e senha</b>: troque sua senha ou saia de todos os aparelhos.</li>
+          <li><b>Usuários</b>: aprovar pedidos, criar, bloquear e excluir acessos.</li>
+          <li><b>Perfis e permissões</b>: o que cada tipo de usuário pode fazer.</li>
+          <li><b>Dados da paróquia</b>: nome, contatos, pároco e logo.</li>
+          <li><b>Locais, celebrantes e categorias</b>: listas usadas nos formulários.</li>
+          <li><b>Instagram, WhatsApp e automação</b>: configuração das homenagens.</li>
+          <li><b>Registro de atividades</b>: quem fez o quê e quando.</li>
+          <li><b>Manual de uso</b>: abre este manual.</li>
+        </ul>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="16-mais" alt="Menu Mais"></div><figcaption>Menu Mais</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="17-usuarios" alt="Usuários"></div><figcaption>Lista de usuários</figcaption></figure>
+      <div>
+        <h3>Usuários: aprovar pedidos de acesso</h3>
+        <ol>
+          <li>Em <b>Mais → Usuários</b>, toque no filtro <b>Pendentes</b>.</li>
+          <li>Toque na pessoa, escolha o <b>Perfil</b> e mude a <b>Situação</b> para <b>Ativo</b>.</li>
+          <li>Toque em <span class="tecla">Salvar</span>. Pronto: a pessoa já pode entrar.</li>
+        </ol>
+        <h3 style="margin-top:18px">Criar um usuário</h3>
+        <p>Toque em <span class="tecla"><i class="fa-solid fa-user-plus"></i></span>, preencha nome, e-mail e perfil e salve. O app mostra uma <b>senha temporária</b>: passe para a pessoa. Ela cria a própria senha no primeiro acesso.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Esqueceram a senha?</h3>
+        <p>Abra o usuário e toque em <span class="tecla"><i class="fa-solid fa-key"></i> Gerar senha temporária</span>. A senha antiga para de funcionar e a pessoa é desconectada.</p>
+        <h3 style="margin-top:18px">Bloquear ou excluir</h3>
+        <p>Mude a <b>Situação</b> para <b>Bloqueado</b> para tirar o acesso na hora, sem apagar o histórico. <b>Excluir</b> remove a conta definitivamente.</p>
+        <div class="dica"><i class="fa-solid fa-shield-halved"></i><div>O app não deixa bloquear ou excluir o último administrador, para a paróquia nunca ficar sem acesso.</div></div>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="18-usuario-editar" alt="Editar usuário"></div><figcaption>Editar usuário</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="19-perfil" alt="Perfil"></div><figcaption>Permissões de um perfil</figcaption></figure>
+      <div>
+        <h3>Perfis e permissões</h3>
+        <p>Em <b>Mais → Perfis e permissões</b>, toque num perfil e marque o que ele pode fazer em cada módulo. Use <span class="tecla"><i class="fa-solid fa-plus"></i></span> para criar perfis novos (ex.: CATEQUESE).</p>
+        <p>As mudanças valem <b>na hora</b> para todos os usuários daquele perfil.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Dados da paróquia e logo</h3>
+        <ol>
+          <li>Em <b>Mais → Dados da paróquia</b>, toque em <span class="tecla"><i class="fa-solid fa-upload"></i> Enviar logo</span> e escolha a imagem (de preferência quadrada). A logo é salva e aparece na hora.</li>
+          <li>Confira nome, cidade, telefone, e-mail, pároco e @ do Instagram e toque em <span class="tecla">Salvar</span>.</li>
+        </ol>
+        <p>Essas informações aparecem no app, nos cartões de aniversário e nos documentos impressos.</p>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="20-dados-paroquia" alt="Dados da paróquia"></div><figcaption>Dados da paróquia</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="21-cadastros" alt="Cadastros"></div><figcaption>Locais, celebrantes e categorias</figcaption></figure>
+      <div>
+        <h3>Locais, celebrantes e categorias</h3>
+        <ul>
+          <li><b>Locais e comunidades</b>: toque num local para editar e use <span class="tecla"><i class="fa-solid fa-camera"></i> Enviar foto</span> para colocar a foto da capela.</li>
+          <li><b>Celebrantes e religiosos</b>: padres, diáconos e ministros.</li>
+          <li><b>Categorias</b>: o <b>tipo de formulário</b> (Celebração, Evento ou Férias) e a <b>cor</b> que aparece na agenda.</li>
+        </ul>
+        <p>Use <b>Ordem</b> para escolher quem aparece primeiro na lista. Excluir um item não altera os eventos já cadastrados.</p>
+      </div>
+    </div>
+
+    <div class="passo">
+      <div>
+        <h3>Instagram, WhatsApp e automação</h3>
+        <p>Feita uma única vez pelo administrador, com as contas da Meta (dona do Instagram e do WhatsApp):</p>
+        <ul>
+          <li><b>Enviar homenagens automaticamente</b>: liga a rotina diária.</li>
+          <li><b>Modo teste</b>: gera os cartões sem publicar nada. Use até conferir que está tudo certo.</li>
+          <li><b>Horário</b> e <b>e-mail do resumo diário</b>.</li>
+          <li><b>Cartão</b>: mensagem, rodapé e <b>Editar design no Google Slides</b> para mudar cores, fontes e imagens.</li>
+          <li><b>Testar conexão</b>: confere o Instagram e o WhatsApp antes de ligar.</li>
+        </ul>
+        <div class="atencao"><i class="fa-solid fa-triangle-exclamation"></i><div>Para configurar as contas da Meta, siga o guia técnico de integrações do projeto, ou fale com o desenvolvedor.</div></div>
+      </div>
+      <figure class="fig"><div class="celular"><img data-img="22-integracoes" alt="Integrações"></div><figcaption>Integrações e automação</figcaption></figure>
+    </div>
+
+    <div class="passo inv">
+      <figure class="fig"><div class="celular"><img data-img="23-minha-conta" alt="Minha conta"></div><figcaption>Minha conta</figcaption></figure>
+      <div>
+        <h3>Minha conta</h3>
+        <ul>
+          <li><b>Trocar senha</b>: informe a atual e a nova duas vezes. Os outros aparelhos são desconectados.</li>
+          <li><b>Sair de todos os aparelhos</b>: use se perder o celular ou se entrou no aparelho de outra pessoa.</li>
+          <li><b>Sair</b>: no fim do menu Mais.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ 6 -->
+  <section class="cap" id="perfis">
+    <div class="cap-cab"><span class="num">6</span><h2>Perfis de acesso</h2></div>
+    <p class="intro">Perfis que já vêm prontos (o administrador pode ajustar):</p>
+    <div class="tabela-wrap"><table>
+      <thead><tr><th>Perfil</th><th>Para quem</th><th>Pode</th></tr></thead>
+      <tbody>
+        <tr><td><b>ADMINISTRADOR</b></td><td>Coordenação / TI</td><td>Tudo</td></tr>
+        <tr><td><b>SECRETARIA</b></td><td>Secretaria paroquial</td><td>Agenda completa e aniversariantes completos</td></tr>
+        <tr><td><b>PASTORAL_DIZIMO</b></td><td>Pastoral do Dízimo</td><td>Aniversariantes completos e ver a agenda</td></tr>
+        <tr><td><b>COLABORADOR</b></td><td>Equipes e coordenadores</td><td>Ver e cadastrar eventos na agenda</td></tr>
+        <tr><td><b>CONSULTA</b></td><td>Fiéis e equipes em geral</td><td>Só ver a agenda</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- ================================================================ 7 -->
+  <section class="cap" id="duvidas">
+    <div class="cap-cab"><span class="num">7</span><h2>Dúvidas frequentes</h2></div>
+    <details><summary>Esqueci minha senha. E agora?</summary><p>Peça a um administrador para gerar uma <b>senha temporária</b> (Mais → Usuários → sua conta). Você cria uma nova no próximo acesso.</p></details>
+    <details><summary>Aparece “Sua sessão expirou”.</summary><p>Por segurança, o acesso vence depois de algumas horas (ou 30 dias com “Manter conectado”). É só entrar de novo.</p></details>
+    <details><summary>Cadastrei um evento e não apareceu.</summary><p>Confira se o filtro de categoria está em <b>Todas</b> e se a busca está vazia. Em “Por mês”, verifique o mês escolhido.</p></details>
+    <details><summary>O aniversariante não recebeu a homenagem.</summary><p>Veja em <b>Aniversariantes → Envios</b>. Se estiver “Simulado”, o modo teste está ligado. Se estiver “Erro”, a mensagem explica o motivo. Confira também se o cadastro está <b>ativo</b> e se a pessoa <b>autorizou</b> o canal.</p></details>
+    <details><summary>Posso usar no computador?</summary><p>Sim. O app se ajusta à tela: no computador, o menu fica na lateral esquerda.</p></details>
+    <details><summary>Os dados ficam seguros?</summary><p>Sim. Cada pessoa tem login próprio, as senhas são protegidas com criptografia, as fotos dos dizimistas ficam em pasta privada e todas as ações ficam registradas.</p></details>
+  </section>
+
+  <!-- ================================================================ créditos -->
+  <section class="creditos" id="creditos">
+    <h2>Desenvolvido por</h2>
+    <div class="nome">Adilton Andre</div>
+    <p>Desenvolvimento web e infraestrutura de TI · Presidente Médici - RO</p>
+    <div class="contatos">
+      <a class="btn btn-ouro" href="https://wa.me/5569999772514" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Falar no WhatsApp</a>
+      <a class="btn btn-claro" href="mailto:adiltonandre@gmail.com"><i class="fa-solid fa-envelope"></i> adiltonandre@gmail.com</a>
+    </div>
+    <p style="margin-top:18px;font-size:.85rem;color:var(--ouro-claro)">© 2026 Adilton Andre — todos os direitos reservados. Licenciado para a Paróquia São João Batista.</p>
+  </section>
+  <p class="rodape">Manual do App · versão <?= versao ?></p>
+</main>
+
+<a class="topo-fixo" href="#topo" aria-label="Voltar ao topo"><i class="fa-solid fa-arrow-up"></i></a>
+
+<?!= include('ManualImg1'); ?>
+<?!= include('ManualImg2'); ?>
+<?!= include('ManualImg3'); ?>
+<script>
+  (function () {
+    var cfg = <?!= cfg ?>;
+    var imgs = window.IMG_MANUAL || {};
+    document.querySelectorAll('img[data-img]').forEach(function (el) {
+      var d = imgs[el.getAttribute('data-img')];
+      if (d) el.src = 'data:image/jpeg;base64,' + d;
+      el.loading = 'lazy';
+    });
+    var logo = cfg.logo || '';
+    if (/^https:\/\//.test(logo) || /^data:image\//.test(logo)) document.getElementById('m-logo').src = logo;
+    else document.getElementById('m-logo').style.display = 'none';
+    if (cfg.nome) { document.getElementById('m-nome').textContent = cfg.nome + (cfg.cidade ? ' · ' + cfg.cidade : ''); document.title = 'Manual do App — ' + cfg.nome; }
+  })();
+</script>
+</body>
+</html>
