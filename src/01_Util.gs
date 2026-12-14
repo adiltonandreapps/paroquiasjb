@@ -109,6 +109,16 @@ const V = {
     if (s && !/^https:\/\/[^\s"'<>]+$/i.test(s)) throw new AppErro(`${rotulo}: informe um link começando com https://`);
     return s;
   },
+  /** Link https ou imagem pequena enviada pelo app (data:image/...;base64). */
+  imagem(v, rotulo, maxChars) {
+    const s = String(v || '').trim();
+    if (!s) return '';
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+      if (s.length > (maxChars || 45000)) throw new AppErro(`${rotulo}: imagem grande demais.`);
+      return s;
+    }
+    return V.url(s, rotulo);
+  },
   opcao(v, rotulo, lista, padrao) {
     const s = String(v === undefined || v === null || v === '' ? (padrao || '') : v).trim();
     if (lista.indexOf(s) === -1) throw new AppErro(`${rotulo}: opção inválida.`);

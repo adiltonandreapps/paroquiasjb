@@ -46,6 +46,14 @@ Este manual é para as equipes da paróquia (secretaria, pastorais, colaboradore
 
 Para parar as homenagens a alguém sem apagar o cadastro, edite e desligue **"Cadastro ativo"**.
 
+## Imagens (envio direto, sem links)
+- **Logo da paróquia:** Mais → Dados da paróquia → **Enviar logo**. Já salva e aparece na hora. Use imagem quadrada.
+- **Foto de comunidade/capela:** Mais → Locais, celebrantes e categorias → toque no local → **Enviar foto** → Salvar.
+- **Banner de evento:** no formulário do evento (categoria tipo Evento) → **Enviar imagem**.
+- **Foto do dizimista:** no cadastro → **Escolher foto**, ajuste o rosto e salve.
+
+O app reduz as imagens no próprio celular antes de enviar, para ser rápido. Os banners ficam na pasta "Banners da agenda (públicos)" do Drive. As fotos dos dizimistas ficam em pasta privada.
+
 ## Mais
 - **Minha conta**: trocar a senha e **sair de todos os aparelhos** (use se perder o celular).
 - **Usuários** (administradores): aprovar pedidos, mudar perfil, bloquear, gerar senha temporária, excluir.

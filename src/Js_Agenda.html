@@ -236,7 +236,20 @@
       linhas.push('', App.config.nome);
       window.open('https://wa.me/?text=' + encodeURIComponent(linhas.join('\n')), '_blank', 'noopener');
     },
-    'agenda.imprimir': () => telaImprimir()
+    'agenda.imprimir': () => telaImprimir(),
+    'agenda.banner': async (d, el) => {
+      const f = await App.Imagem.escolher();
+      const r = await App.ocupado(el, async () => {
+        const img = await App.Imagem.reduzir(f, 1200, 'livre', 0.82);
+        return api('agenda.enviarBanner', { imagem: img });
+      });
+      $('#ag-ban').value = r.url;
+      const prev = $('#ag-ban-prev');
+      render(prev, html`<img src="${url(r.previa)}" alt="Banner">`);
+      prev.hidden = false;
+      toast('Imagem enviada!');
+    },
+    'agenda.semBanner': () => { $('#ag-ban').value = ''; const p = $('#ag-ban-prev'); render(p, ''); p.hidden = true; }
   });
 
   async function recarregar() {
@@ -327,8 +340,13 @@
             ${pode('agenda.cadastros') ? html`<label class="pequeno mudo" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="salvarResponsavel"> Salvar na lista de celebrantes</label>` : ''}
           </div></div>
         <div class="campo" data-modelos="EVENTO"><label for="ag-pal">Palestrante / formador <span class="mudo">(opcional)</span></label><input class="entrada" id="ag-pal" name="palestrante" maxlength="100" value="${v.palestrante || ''}"></div>
-        <div class="campo" data-modelos="EVENTO"><label for="ag-ban">Link do banner <span class="mudo">(opcional)</span></label><input class="entrada" id="ag-ban" name="banner" inputmode="url" placeholder="https://drive.google.com/..." value="${v.bannerOriginal || ''}">
-          <div class="ajuda">Pode ser um link do Google Drive compartilhado com "qualquer pessoa com o link".</div></div>
+        <div class="campo" data-modelos="EVENTO"><label>Banner / cartaz <span class="mudo">(opcional)</span></label>
+          <div class="banner" id="ag-ban-prev" ${url(v.banner) ? '' : raw('hidden')}>${url(v.banner) ? html`<img src="${url(v.banner)}" alt="Banner">` : ''}</div>
+          <div class="grupo-btn">
+            <button type="button" class="btn btn-claro btn-p" data-acao="agenda.banner"><i class="fa-solid fa-image"></i> Enviar imagem</button>
+            <button type="button" class="btn btn-claro btn-p btn-icone" data-acao="agenda.semBanner" aria-label="Remover banner"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <input type="hidden" id="ag-ban" name="banner" value="${v.bannerOriginal || ''}"></div>
         <div class="campo"><label for="ag-desc" id="ag-desc-rot">Informações</label><textarea class="entrada" id="ag-desc" name="descricao" maxlength="2000">${v.descricao || ''}</textarea></div>
         <div class="campo"><label for="ag-st">Situação</label><select class="entrada" id="ag-st" name="status">
           ${Object.keys(STATUS).map(k => html`<option value="${k}" ${v.status === k ? 'selected' : ''}>${STATUS[k][0]}</option>`)}</select></div>

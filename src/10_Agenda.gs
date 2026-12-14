@@ -24,6 +24,7 @@ const Agenda = {
   urlImagem_(url, largura) {
     const s = String(url || '').trim();
     if (!s) return '';
+    if (s.indexOf('data:image/') === 0) return s;
     if (s.indexOf('drive.google.com') !== -1) {
       const m = s.match(/[-\w]{25,}/);
       if (m) return 'https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w' + (largura || 400);
@@ -148,6 +149,27 @@ const Agenda = {
     return { mensagem: datas.length > 1 ? datas.length + ' eventos criados!' : 'Evento cadastrado!' };
   },
 
+  /**
+   * Recebe a imagem do banner (já reduzida no navegador), guarda na pasta
+   * "Banners da agenda" do Drive, compartilhada como leitura para quem tiver
+   * o link, e devolve o endereço.
+   */
+  enviarBanner(d, ctx) {
+    const m = String(d.imagem || '').match(/^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) throw new AppErro('Imagem inválida.');
+    const bytes = Utilities.base64Decode(m[2]);
+    if (bytes.length > 3 * 1024 * 1024) throw new AppErro('Imagem grande demais (máx. 3 MB).');
+    const nome = 'banner-' + Datas.hojeIso() + '-' + novoId_().slice(0, 6) + (m[1] === 'image/png' ? '.png' : '.jpg');
+    const arq = Pastas.banners().createFile(Utilities.newBlob(bytes, m[1], nome));
+    try {
+      arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (e) {
+      throw new AppErro('O Google Drive desta conta não permite compartilhar com "qualquer pessoa com o link". Peça ao administrador do Google Workspace para liberar.');
+    }
+    Log.registrar(ctx.usuario, 'AGENDA_BANNER', nome);
+    return { url: 'https://drive.google.com/file/d/' + arq.getId() + '/view', previa: this.urlImagem_('https://drive.google.com/file/d/' + arq.getId() + '/view', 800) };
+  },
+
   dias_(a, b) {
     const pa = a.split('-').map(Number), pb = b.split('-').map(Number);
     return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 864e5);
@@ -185,7 +207,7 @@ const Agenda = {
       ORDEM: V.inteiro(d.ordem === undefined || d.ordem === '' ? 999 : d.ordem, 'Ordem', 0, 9999, true),
       ATIVO: d.ativo === undefined ? true : V.bool(d.ativo)
     };
-    if (t === 'LOCAIS') item.FOTO_URL = V.url(d.foto, 'Foto');
+    if (t === 'LOCAIS') item.FOTO_URL = V.imagem(d.foto, 'Foto');
     if (t === 'CATEGORIAS') {
       item.MODELO = V.opcao(d.modelo, 'Modelo', this.MODELOS, 'EVENTO');
       item.COR = /^#[0-9a-fA-F]{6}$/.test(d.cor || '') ? d.cor : '#C4A45F';

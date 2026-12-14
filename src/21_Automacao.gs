@@ -214,9 +214,16 @@ const Cartao = {
 
     // Logo (se acessível)
     try {
-      const logo = UrlFetchApp.fetch(Config.valor('LOGO_URL', ''), { muteHttpExceptions: true });
-      if (logo.getResponseCode() === 200) {
-        const img = s.insertImage(logo.getBlob());
+      const ref = Config.valor('LOGO_URL', '');
+      let blobLogo = null;
+      const dm = String(ref).match(/^data:(image\/[a-z]+);base64,(.+)$/);
+      if (dm) blobLogo = Utilities.newBlob(Utilities.base64Decode(dm[2]), dm[1], 'logo');
+      else {
+        const resp = UrlFetchApp.fetch(Agenda.urlImagem_(ref, 400), { muteHttpExceptions: true });
+        if (resp.getResponseCode() === 200) blobLogo = resp.getBlob();
+      }
+      if (blobLogo) {
+        const img = s.insertImage(blobLogo);
         img.setWidth(58).setHeight(58).setLeft((W - 58) / 2).setTop(30);
       }
     } catch (e) { /* sem logo */ }

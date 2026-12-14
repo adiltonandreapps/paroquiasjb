@@ -246,5 +246,6 @@ const Pastas = {
   },
   fotos() { return this._get('PASTA_FOTOS_ID', 'Fotos dos Dizimistas (privado)'); },
   cartoes() { return this._get('PASTA_CARTOES_ID', 'Cartões gerados'); },
-  temp() { return this._get('PASTA_TEMP_ID', 'Temporários'); }
+  temp() { return this._get('PASTA_TEMP_ID', 'Temporários'); },
+  banners() { return this._get('PASTA_BANNERS_ID', 'Banners da agenda (públicos)'); }
 };

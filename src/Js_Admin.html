@@ -171,13 +171,18 @@
       const c = App.config;
       const campo = (n, rot, val, extra) => html`<div class="campo"><label for="cf-${n}">${rot}</label><input class="entrada" id="cf-${n}" name="${n}" value="${val || ''}" ${raw(extra || '')}></div>`;
       render(view, html`<div class="cab-pagina"><div><h1>Dados da paróquia</h1><p>Aparecem no app, nos cartões e nos relatórios</p></div></div>
+        <div class="cartao pad" style="display:flex;gap:16px;align-items:center;margin-bottom:12px">
+          <div class="avatar xg" id="cf-logo-prev" style="background:#fff">${url(c.logo) ? html`<img src="${url(c.logo)}" alt="Logo" style="object-fit:contain">` : html`<i class="fa-solid fa-church"></i>`}</div>
+          <div><b style="color:var(--marrom)">Logo da paróquia</b>
+            <p class="pequeno mudo" style="margin:2px 0 10px">Aparece no app, no login e nos cartões. Use uma imagem quadrada.</p>
+            <button type="button" class="btn btn-ouro btn-p" data-acao="cfg.logo"><i class="fa-solid fa-upload"></i> Enviar logo</button></div>
+        </div>
         <form class="cartao pad" data-form="cfg.salvar">
           ${campo('NOME_PAROQUIA', 'Nome da paróquia', c.nome, 'required maxlength="80"')}
           ${campo('CIDADE_UF', 'Cidade / UF', c.cidade, 'maxlength="60"')}
           <div class="linha2">${campo('TELEFONE', 'Telefone', c.telefone, 'type="tel" maxlength="30"')}${campo('EMAIL', 'E-mail', c.email, 'type="email"')}</div>
           ${campo('PAROCO', 'Pároco (assina os relatórios)', c.paroco, 'maxlength="80"')}
           ${campo('INSTAGRAM', '@ do Instagram', c.instagram, 'maxlength="40" placeholder="@paroquia"')}
-          ${campo('LOGO_URL', 'Link da logo (https)', c.logo, 'inputmode="url"')}
           <div class="interruptor"><div><b>Permitir pedidos de acesso</b><small>Mostra "Solicitar cadastro" na tela de login</small></div>${sw('PERMITIR_SOLICITACAO', c.permitirSolicitacao)}</div>
           <button class="btn btn-primario btn-bloco" type="submit" style="margin-top:12px"><i class="fa-solid fa-check"></i> Salvar</button>
         </form>
@@ -185,6 +190,20 @@
           <span class="ic"><i class="fa-solid fa-list"></i></span><b>Locais, celebrantes e categorias da agenda</b><i class="fa-solid fa-chevron-right seta mudo"></i></button></div>` : ''}`);
     }
   });
+  App.acoes({
+    'cfg.logo': async (d, el) => {
+      const f = await App.Imagem.escolher();
+      await App.ocupado(el, async () => {
+        const img = await App.Imagem.reduzir(f, 256, 'contem', 0.9, 44000);
+        const r = await api('config.salvar', { valores: { LOGO_URL: img } });
+        App.E.config = r;
+        App.aplicarMarca();
+        render($('#cf-logo-prev'), html`<img src="${url(r.logo)}" alt="Logo" style="object-fit:contain">`);
+      });
+      toast('Logo atualizada!');
+    }
+  });
+
   App.forms({
     'cfg.salvar': async d => {
       const r = await api('config.salvar', { valores: d });
@@ -230,8 +249,13 @@
       titulo: (item ? 'Editar ' : 'Novo ') + t,
       corpo: html`<form id="form-cad" data-form="cad.salvar"><input type="hidden" name="tipo" value="${t}"><input type="hidden" name="id" value="${item ? item.id : ''}">
         <div class="campo"><label for="cd-nome">Nome</label><input class="entrada" id="cd-nome" name="nome" required maxlength="100" value="${v.nome || ''}"></div>
-        ${t === 'local' ? html`<div class="campo"><label for="cd-foto">Link da foto <span class="mudo">(opcional)</span></label><input class="entrada" id="cd-foto" name="foto" inputmode="url" value="${v.fotoOriginal || ''}" placeholder="https://drive.google.com/...">
-          <div class="ajuda">Link do Google Drive compartilhado com "qualquer pessoa com o link".</div></div>` : ''}
+        ${t === 'local' ? html`<div class="campo"><label>Foto <span class="mudo">(opcional)</span></label>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div class="avatar g" id="cd-foto-prev">${url(v.foto) ? html`<img src="${url(v.foto)}" alt="">` : html`<i class="fa-solid fa-church"></i>`}</div>
+            <button type="button" class="btn btn-claro btn-p" data-acao="cad.foto"><i class="fa-solid fa-camera"></i> Enviar foto</button>
+            <button type="button" class="btn btn-claro btn-p btn-icone" data-acao="cad.semFoto" aria-label="Remover foto"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <input type="hidden" name="foto" id="cd-foto" value="${v.fotoOriginal || ''}"></div>` : ''}
         ${t === 'categoria' ? html`<div class="campo"><label for="cd-mod">Tipo de formulário</label><select class="entrada" id="cd-mod" name="modelo">
           ${Object.keys(MODELOS).map(k => html`<option value="${k}" ${v.modelo === k ? 'selected' : ''}>${MODELOS[k]}</option>`)}</select></div>
           <div class="campo"><label for="cd-cor">Cor</label><input class="entrada" id="cd-cor" type="color" name="cor" value="${/^#[0-9a-f]{6}$/i.test(v.cor) ? v.cor : '#C4A45F'}" style="padding:4px;height:48px"></div>` : ''}
@@ -243,6 +267,13 @@
   }
 
   App.acoes({
+    'cad.foto': async (d, el) => {
+      const f = await App.Imagem.escolher();
+      const img = await App.ocupado(el, () => App.Imagem.reduzir(f, 240, 'corta', 0.82, 44000));
+      $('#cd-foto').value = img;
+      render($('#cd-foto-prev'), html`<img src="${url(img)}" alt="">`);
+    },
+    'cad.semFoto': () => { $('#cd-foto').value = ''; render($('#cd-foto-prev'), html`<i class="fa-solid fa-church"></i>`); },
     'cad.novo': d => formItem(d.t, null),
     'cad.editar': d => formItem(d.t, L[TIPOS[d.t].chave].find(i => i.id === d.id)),
     'cad.excluir': async d => {

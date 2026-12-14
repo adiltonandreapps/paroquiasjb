@@ -30,7 +30,7 @@ const Config = {
     const v = k => (m[k] !== undefined && m[k] !== '' ? m[k] : padrao[k] || '');
     return {
       nome: v('NOME_PAROQUIA'), cidade: v('CIDADE_UF'), telefone: v('TELEFONE'), email: v('EMAIL'),
-      logo: v('LOGO_URL'), instagram: v('INSTAGRAM'), paroco: v('PAROCO'),
+      logo: Agenda.urlImagem_(v('LOGO_URL'), 400), instagram: v('INSTAGRAM'), paroco: v('PAROCO'),
       permitirSolicitacao: V.bool(v('PERMITIR_SOLICITACAO'))
     };
   },
@@ -42,7 +42,7 @@ const Config = {
   salvar(d, ctx) {
     const permitidas = {
       NOME_PAROQUIA: { max: 80, obrig: true }, CIDADE_UF: { max: 60 }, TELEFONE: { max: 30 }, EMAIL: { max: 120 },
-      PAROCO: { max: 80 }, LOGO_URL: { max: 500, url: true }, INSTAGRAM: { max: 40 }, PERMITIR_SOLICITACAO: { bool: true }
+      PAROCO: { max: 80 }, LOGO_URL: { imagem: true }, INSTAGRAM: { max: 40 }, PERMITIR_SOLICITACAO: { bool: true }
     };
     const valores = d.valores || {};
     const atuais = {};
@@ -54,6 +54,7 @@ const Config = {
         let v;
         if (regra.bool) v = V.bool(valores[k]) ? 'TRUE' : 'FALSE';
         else if (regra.url) v = V.url(valores[k], k);
+        else if (regra.imagem) v = V.imagem(valores[k], 'Logo');
         else if (k === 'EMAIL') v = V.email(valores[k], false);
         else v = V.texto(valores[k], k, regra);
         if (atuais[k]) Db.atualizar('CONFIG', k, { VALOR: v });

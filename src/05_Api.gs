@@ -41,6 +41,7 @@ function rotas_() {
     'agenda.listas':          { perm: 'agenda.ver', fn: () => Agenda.listas() },
     'agenda.salvar':          { perm: 'agenda.editar', fn: (d, c) => Agenda.salvar(d, c) },
     'agenda.excluir':         { perm: 'agenda.excluir', fn: (d, c) => Agenda.excluir(d, c) },
+    'agenda.enviarBanner':    { perm: 'agenda.editar', fn: (d, c) => Agenda.enviarBanner(d, c) },
     'agenda.salvarItem':      { perm: 'agenda.cadastros', fn: (d, c) => Agenda.salvarItem(d, c) },
     'agenda.excluirItem':     { perm: 'agenda.cadastros', fn: (d, c) => Agenda.excluirItem(d, c) },
 

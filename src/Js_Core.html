@@ -120,6 +120,61 @@ const App = (() => {
   const esqueleto = (n) => html`${Array.from({ length: n || 4 }, () => html`<div class="esq"></div>`)}`;
   const vazio = (icone, titulo, texto) => html`<div class="vazio"><div class="ic"><i class="fa-solid ${icone}"></i></div><b>${titulo}</b><span class="pequeno">${texto || ''}</span></div>`;
 
+  // ------------------------------------------------------------ imagens (envio direto)
+  const Imagem = {
+    /** Abre o seletor de arquivos (galeria / câmera / computador). */
+    escolher() {
+      return new Promise((resolve, reject) => {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+        inp.addEventListener('change', () => {
+          const f = inp.files && inp.files[0];
+          inp.remove();
+          if (!f) return reject(new Error('Nenhuma imagem escolhida.'));
+          if (!/^image\//.test(f.type)) return reject(new Error('Escolha um arquivo de imagem.'));
+          if (f.size > 25 * 1024 * 1024) return reject(new Error('Imagem muito grande (máx. 25 MB).'));
+          resolve(f);
+        });
+        document.body.appendChild(inp);
+        inp.click();
+      });
+    },
+    carregar(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Não foi possível abrir esta imagem.'));
+        img.src = URL.createObjectURL(file);
+      });
+    },
+    /**
+     * Reduz a imagem no próprio aparelho (envio rápido).
+     * modo: 'contem' (inteira, fundo branco, quadrada), 'corta' (quadrada, recortada) ou 'livre' (mantém proporção).
+     */
+    async reduzir(file, max, modo, qualidade, limiteChars) {
+      const img = await Imagem.carregar(file);
+      const cv = document.createElement('canvas');
+      const ctx = cv.getContext('2d');
+      if (modo === 'livre') {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      } else {
+        cv.width = cv.height = max;
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, max, max);
+        const k = modo === 'corta' ? Math.max(max / img.width, max / img.height) : Math.min(max / img.width, max / img.height);
+        const w = img.width * k, h = img.height * k;
+        ctx.drawImage(img, (max - w) / 2, (max - h) / 2, w, h);
+      }
+      let q = qualidade || 0.85;
+      let url = cv.toDataURL('image/jpeg', q);
+      while (limiteChars && url.length > limiteChars && q > 0.4) { q -= 0.1; url = cv.toDataURL('image/jpeg', q); }
+      if (limiteChars && url.length > limiteChars) throw new Error('Imagem muito detalhada; tente outra.');
+      return url;
+    }
+  };
+
   // ------------------------------------------------------------ modais
   function sheet(o) {
     // Monta a estrutura com DOM (não com uma string única): o conteúdo do corpo
@@ -465,7 +520,7 @@ const App = (() => {
   return {
     E, Arm, html, raw, esc, url, $, $$, render, Fmt, api, toast, erro, ocupado, carregandoHtml, esqueleto, vazio,
     sheet, dialogo, confirmar, fecharModais, dadosForm, modulo, acoes, forms, mudancas, pode, ir, desenharNav,
-    salvarToken, sair, iniciar, entrar,
+    salvarToken, sair, iniciar, entrar, Imagem, aplicarMarca,
     get usuario() { return E.usuario; }, get config() { return E.config; }
   };
 })();
