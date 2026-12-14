@@ -249,7 +249,11 @@
       prev.hidden = false;
       toast('Imagem enviada!');
     },
-    'agenda.semBanner': () => { $('#ag-ban').value = ''; const p = $('#ag-ban-prev'); render(p, ''); p.hidden = true; }
+    'agenda.semBanner': async () => {
+      if (!$('#ag-ban').value) return;
+      if (!await App.confirmar('Remover o banner?', 'O banner sai do evento quando você salvar.', 'Remover', true)) return;
+      $('#ag-ban').value = ''; const p = $('#ag-ban-prev'); render(p, ''); p.hidden = true;
+    }
   });
 
   async function recarregar() {

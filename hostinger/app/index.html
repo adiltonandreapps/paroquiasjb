@@ -15,9 +15,10 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>
-    html,body{margin:0;padding:0;height:100%;background:#381F00;overflow:hidden}
+    html,body{margin:0;padding:0;height:100%;height:100dvh;background:#381F00;overflow:hidden}
     /* Moldura com rolagem por toque (necessário em alguns iPhones/Android) */
-    #moldura{position:fixed;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
+    /* 100dvh = altura visível de verdade (sem ficar atrás da barra do navegador do celular) */
+    #moldura{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;overflow:auto;-webkit-overflow-scrolling:touch}
     iframe{width:100%;height:100%;border:0;display:block;background:#381F00}
     .carregando{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#F3F0E8;font-family:Georgia,serif;transition:opacity .4s}
     .carregando img{width:84px;height:84px;border-radius:50%;border:3px solid #C4A45F;background:#fff}

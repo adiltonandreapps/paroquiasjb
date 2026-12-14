@@ -273,7 +273,11 @@
       $('#cd-foto').value = img;
       render($('#cd-foto-prev'), html`<img src="${url(img)}" alt="">`);
     },
-    'cad.semFoto': () => { $('#cd-foto').value = ''; render($('#cd-foto-prev'), html`<i class="fa-solid fa-church"></i>`); },
+    'cad.semFoto': async () => {
+      if (!$('#cd-foto').value) return;
+      if (!await App.confirmar('Remover a foto?', 'A foto sai do local quando você salvar.', 'Remover', true)) return;
+      $('#cd-foto').value = ''; render($('#cd-foto-prev'), html`<i class="fa-solid fa-church"></i>`);
+    },
     'cad.novo': d => formItem(d.t, null),
     'cad.editar': d => formItem(d.t, L[TIPOS[d.t].chave].find(i => i.id === d.id)),
     'cad.excluir': async d => {

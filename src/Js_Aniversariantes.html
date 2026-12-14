@@ -329,7 +329,11 @@
   });
 
   App.acoes({
-    'aniv.removerFoto': () => { R.img = null; R.remover = true; R.mudou = false; const z = $('#rec-zoom'); if (z) z.disabled = true; rDesenhar(); },
+    'aniv.removerFoto': async () => {
+      if (!R.img) return;
+      if (!await App.confirmar('Remover a foto?', 'A foto sai do cadastro quando você salvar.', 'Remover', true)) return;
+      R.img = null; R.remover = true; R.mudou = false; const z = $('#rec-zoom'); if (z) z.disabled = true; rDesenhar();
+    },
     'aniv.escolherFoto': () => $('#an-arquivo').click()
   });
 
